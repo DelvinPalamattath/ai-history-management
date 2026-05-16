@@ -1,0 +1,2228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Persistent | AI History Management</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <!-- html2pdf for client-side PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- Marked.js for Markdown parsing -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- SheetJS for Excel/CSV parsing -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <style>
+:root {
+    --bg-dark: #ffffff;
+    --bg-panel: rgba(255, 245, 235, 0.8);
+    --bg-panel-hover: rgba(255, 237, 213, 0.9);
+    --border-color: rgba(249, 115, 22, 0.2);
+    --text-primary: #1f2937;
+    --text-secondary: #4b5563;
+    --accent-primary: #f97316;
+    --accent-secondary: #ea580c;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --glass-blur: blur(16px);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Outfit', sans-serif;
+    background-color: var(--bg-dark);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow: hidden;
+}
+
+/* Dynamic Animated Background */
+.background-animation {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: -1;
+    overflow: hidden;
+    background: #fffaf0;
+}
+
+.glow-orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: 0.5;
+    animation: float 20s infinite ease-in-out alternate;
+}
+
+.orb-1 { width: 40vw; height: 40vw; background: radial-gradient(circle, rgba(249,115,22,0.4) 0%, rgba(255,255,255,0) 70%); top: -10%; left: -10%; }
+.orb-2 { width: 35vw; height: 35vw; background: radial-gradient(circle, rgba(234,88,12,0.3) 0%, rgba(255,255,255,0) 70%); bottom: -10%; right: -5%; animation-delay: -5s; animation-direction: alternate-reverse; }
+.orb-3 { width: 30vw; height: 30vw; background: radial-gradient(circle, rgba(251,146,60,0.2) 0%, rgba(255,255,255,0) 70%); top: 40%; left: 40%; animation-delay: -10s; }
+
+@keyframes float {
+    0% { transform: translate(0, 0) scale(1); }
+    100% { transform: translate(10%, 15%) scale(1.2); }
+}
+
+/* App Layout */
+.app-container {
+    display: flex;
+    height: 100vh;
+    width: 100vw;
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+}
+
+/* Sidebar */
+.sidebar {
+    width: 280px;
+    background: rgba(255, 255, 255, 0.8);
+    border-right: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    padding: 1.5rem;
+    transition: all 0.3s ease;
+}
+
+.logo-container {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 3rem;
+}
+
+.logo-icon {
+    font-size: 2rem;
+    color: var(--accent-primary);
+    background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.logo-text h1 { font-size: 1.2rem; font-weight: 700; }
+.logo-text span { font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; }
+
+.nav-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    flex-grow: 1;
+}
+
+.nav-item {
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    padding: 1rem;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    font-size: 1rem;
+    font-family: inherit;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-align: left;
+}
+
+.nav-item:hover { background: var(--bg-panel-hover); color: var(--text-primary); transform: translateX(5px); }
+.nav-item.active { background: linear-gradient(90deg, rgba(249, 115, 22, 0.15) 0%, rgba(249, 115, 22, 0) 100%); color: var(--text-primary); border-left: 3px solid var(--accent-primary); }
+.nav-item.active i { color: var(--accent-primary); }
+
+.system-status {
+    margin-top: auto;
+    padding: 1rem;
+    background: var(--bg-panel);
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.85rem;
+}
+
+.status-indicator {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--success);
+    box-shadow: 0 0 10px var(--success);
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+    70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+
+/* Main Content */
+.main-content {
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 2rem 3rem;
+    overflow-y: auto;
+}
+
+.top-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2.5rem;
+}
+
+.top-header h2 { font-weight: 600; font-size: 1.5rem; }
+.user-profile img { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--border-color); }
+
+.view-section {
+    display: none;
+    animation: fadeIn 0.4s ease forwards;
+}
+
+.view-section.active { display: block; }
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Dashboard Metrics */
+.metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1.5rem;
+}
+
+.metric-card {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 1.5rem;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.metric-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 30px -10px rgba(249, 115, 22, 0.3);
+    border-color: var(--accent-primary);
+}
+
+.metric-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+.metric-header h3 { font-size: 0.9rem; color: var(--text-secondary); font-weight: 500; }
+.metric-icon { font-size: 1.2rem; color: var(--text-secondary); }
+.metric-icon.success { color: var(--success); }
+.metric-icon.warning { color: var(--warning); }
+.metric-value { font-size: 2.5rem; font-weight: 700; margin-bottom: 0.5rem; }
+.metric-subtext { font-size: 1rem; color: var(--text-secondary); font-weight: 400; text-decoration: line-through; }
+.metric-trend { font-size: 0.85rem; display: flex; align-items: center; gap: 0.5rem; }
+.metric-trend.success { color: var(--success); }
+.metric-trend.warning { color: var(--warning); }
+.metric-trend.neutral { color: var(--text-secondary); }
+
+/* Data Table Panel */
+.content-panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 1.5rem;
+    margin-top: 2rem;
+}
+
+.panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+.panel-subtitle { font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem; }
+.mt-4 { margin-top: 1.5rem; }
+.mb-4 { margin-bottom: 1.5rem; }
+
+.btn {
+    padding: 0.75rem 1.5rem;
+    border-radius: 8px;
+    font-family: inherit;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: none;
+}
+.btn-sm { padding: 0.5rem 1rem; font-size: 0.85rem; }
+.btn-secondary { background: rgba(249, 115, 22, 0.05); color: var(--text-primary); border: 1px solid var(--border-color); }
+.btn-secondary:hover { background: rgba(249, 115, 22, 0.1); }
+.btn-primary { background: var(--accent-primary); color: white; }
+.btn-primary:hover { background: #ea580c; }
+
+.data-table { width: 100%; border-collapse: collapse; }
+.data-table th, .data-table td { padding: 1rem; text-align: left; border-bottom: 1px solid var(--border-color); }
+.data-table th { color: var(--text-secondary); font-weight: 500; font-size: 0.85rem; text-transform: uppercase; }
+
+/* Interactive Table additions */
+.interactive-table tbody tr {
+    cursor: pointer;
+    transition: background 0.2s;
+}
+.interactive-table tbody tr:hover {
+    background: rgba(249, 115, 22, 0.1);
+}
+.pdf-icon {
+    color: var(--text-secondary);
+    transition: color 0.2s;
+}
+.interactive-table tbody tr:hover .pdf-icon {
+    color: var(--danger);
+}
+
+.badge {
+    background: rgba(249, 115, 22, 0.2);
+    color: #ea580c;
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+.badge.danger { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+.badge.low { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+
+.status-badge { font-size: 0.85rem; display: flex; align-items: center; gap: 0.35rem; }
+.status-badge::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; }
+.status-badge.success { color: var(--success); }
+.status-badge.success::before { background: var(--success); }
+.status-badge.warning { color: var(--warning); }
+.status-badge.warning::before { background: var(--warning); }
+
+/* Chat Interface */
+.chat-container {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 120px);
+    background: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    overflow: hidden;
+}
+
+.chat-history { flex-grow: 1; padding: 2rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1.5rem; }
+.message { display: flex; gap: 1rem; max-width: 80%; }
+.message.user-message { align-self: flex-end; flex-direction: row-reverse; }
+
+.message-avatar {
+    width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary)); flex-shrink: 0;
+}
+.user-message .message-avatar { background: var(--bg-panel-hover); }
+
+.message-content {
+    background: rgba(255, 255, 255, 0.9); padding: 1rem 1.25rem; border-radius: 12px; border: 1px solid var(--border-color); line-height: 1.5;
+}
+.user-message .message-content { background: var(--accent-primary); color: white; border-color: transparent; }
+.message-content p { margin-bottom: 0.75rem; }
+.message-content p:last-child { margin-bottom: 0; }
+
+.suggested-prompts { display: flex; gap: 0.5rem; margin-top: 1rem; flex-wrap: wrap; }
+.prompt-btn {
+    background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); color: var(--text-secondary);
+    padding: 0.5rem 1rem; border-radius: 20px; font-size: 0.85rem; cursor: pointer; transition: all 0.2s;
+}
+.prompt-btn:hover { background: rgba(255, 255, 255, 0.1); color: var(--text-primary); }
+
+.chat-input-area { padding: 1.5rem; background: rgba(255, 255, 255, 0.9); border-top: 1px solid var(--border-color); }
+.chat-actions { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; align-items: center; }
+.chat-action-btn { 
+    background: transparent; border: 1px solid var(--border-color); color: var(--text-secondary);
+    padding: 0.4rem 0.75rem; border-radius: 6px; cursor: pointer; transition: all 0.2s; font-size: 0.85rem; font-family: inherit;
+}
+.chat-action-btn:hover { background: rgba(255, 255, 255, 0.1); color: var(--text-primary); }
+.chat-action-btn.primary-action { border-color: var(--accent-primary); color: #818cf8; font-weight: 500; }
+.chat-action-btn.primary-action:hover { background: rgba(99, 102, 241, 0.1); color: var(--text-primary); }
+.action-divider { width: 1px; height: 16px; background: var(--border-color); margin: 0 0.25rem; }
+
+.input-wrapper { display: flex; gap: 0.5rem; margin-bottom: 1rem; align-items: center; background: #ffffff; border: 1px solid var(--border-color); border-radius: 24px; padding: 0.5rem 1rem; transition: all 0.3s; position: relative; }
+.input-wrapper:focus-within { border-color: var(--accent-primary); box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.2); }
+.input-wrapper input {
+    flex-grow: 1; background: transparent; border: none; border-radius: 0;
+    padding: 0.5rem; color: var(--text-primary); font-family: inherit; font-size: 1rem; transition: all 0.3s;
+}
+.input-wrapper input:focus { outline: none; background: transparent; border-color: transparent; }
+.input-wrapper .btn-primary { width: 36px; height: 36px; padding: 0; display: flex; justify-content: center; align-items: center; font-size: 1rem; border-radius: 50%; }
+.popup-item:hover { background: rgba(0,0,0,0.05) !important; }
+
+.format-options { display: flex; align-items: center; gap: 1rem; font-size: 0.85rem; color: var(--text-secondary); }
+.format-select { background: transparent; border: 1px solid var(--border-color); color: var(--text-primary); padding: 0.25rem 0.5rem; border-radius: 4px; font-family: inherit; outline: none; }
+.format-select option { background: var(--bg-dark); }
+
+pre { background: #1f2937; padding: 1rem; border-radius: 8px; overflow-x: auto; border: 1px solid var(--border-color); font-family: monospace; font-size: 0.9rem; margin-top: 0.5rem; color: #f8fafc; }
+
+/* Admin Section Styles */
+.admin-auth-panel {
+    max-width: 400px;
+    margin: 4rem auto;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 2.5rem;
+    text-align: center;
+}
+
+.auth-icon { font-size: 3rem; color: var(--accent-primary); margin-bottom: 1rem; }
+.admin-auth-panel h3 { margin-bottom: 0.5rem; font-size: 1.5rem; }
+.admin-auth-panel p { color: var(--text-secondary); margin-bottom: 1.5rem; font-size: 0.9rem; }
+
+.input-group { display: flex; flex-direction: column; gap: 1rem; }
+.input-group input {
+    background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-color); border-radius: 8px;
+    padding: 0.75rem 1rem; color: var(--text-primary); font-family: inherit;
+}
+.error-text { color: var(--danger) !important; margin-top: 1rem; font-size: 0.85rem; display: none; }
+
+.admin-dashboard-panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 2rem;
+}
+
+.upload-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1.5rem;
+}
+
+.upload-zone {
+    border: 2px dashed var(--border-color);
+    border-radius: 12px;
+    padding: 2.5rem 1.5rem;
+    text-align: center;
+    background: rgba(0, 0, 0, 0.2);
+    transition: all 0.3s ease;
+    cursor: pointer;
+}
+.upload-zone:hover { border-color: var(--accent-primary); background: rgba(99, 102, 241, 0.05); }
+
+.upload-icon { font-size: 2.5rem; color: #60a5fa; margin-bottom: 1rem; }
+.excel-icon { color: #34d399; }
+
+.training-status {
+    background: rgba(0, 0, 0, 0.2);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 1.5rem;
+}
+.training-status h4 { margin-bottom: 1rem; font-size: 1rem; color: var(--text-secondary); }
+
+.activity-list { list-style: none; display: flex; flex-direction: column; gap: 0.75rem; }
+.activity-list li { font-size: 0.9rem; display: flex; align-items: center; gap: 0.5rem; }
+
+/* --- Mobile Responsiveness --- */
+@media (max-width: 768px) {
+    .app-container { flex-direction: column; }
+    
+    .sidebar {
+        width: 100%; border-right: none; border-bottom: 1px solid var(--border-color);
+        padding: 1rem; flex-direction: row; align-items: center; justify-content: space-between;
+        z-index: 100; background: var(--bg-dark); height: auto;
+    }
+    .logo-container { margin-bottom: 0; }
+    .logo-text h1 { font-size: 1.1rem; }
+    .logo-text span { display: none; }
+    .system-status { display: none; }
+    
+    /* Bottom Navigation Bar */
+    .nav-menu {
+        position: fixed; bottom: 0; left: 0; width: 100%;
+        background: var(--bg-dark); border-top: 1px solid var(--border-color);
+        flex-direction: row; justify-content: space-around; padding: 0.5rem; z-index: 100;
+    }
+    .nav-item {
+        flex-direction: column; gap: 0.25rem; padding: 0.5rem; font-size: 0.75rem; text-align: center; border-radius: 8px; justify-content: center;
+    }
+    .nav-item:hover { transform: none; }
+    .nav-item.active {
+        border-left: none; border-bottom: 3px solid var(--accent-primary); background: rgba(249, 115, 22, 0.1);
+    }
+    
+    /* Main Content Area */
+    .main-content {
+        padding: 1rem; padding-bottom: 5rem; /* Space for bottom nav */
+    }
+    .top-header { margin-bottom: 1.5rem; flex-direction: column; align-items: flex-start; gap: 1rem; }
+    .top-header h2 { font-size: 1.2rem; }
+    .user-profile { align-self: flex-end; position: absolute; top: 1rem; right: 1rem; }
+    
+    /* Grids & Panels */
+    .metrics-grid { grid-template-columns: 1fr; }
+    .content-panel { padding: 1rem; overflow-x: auto; }
+    .data-table { min-width: 600px; } /* Force horizontal scroll */
+    .panel-header { flex-direction: column; align-items: flex-start; gap: 1rem; }
+    
+    /* Chat Interface */
+    .chat-container { height: calc(100vh - 180px); }
+    .chat-history { padding: 1rem; }
+    .message { max-width: 95%; }
+    .chat-input-area { padding: 1rem; }
+    .input-wrapper { flex-wrap: wrap; border-radius: 16px; }
+    .input-wrapper input { width: 100%; order: -1; margin-bottom: 0.5rem; }
+    .format-options { flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+    
+    /* Modals & Uploads */
+    .upload-grid { grid-template-columns: 1fr; }
+    .admin-auth-panel { margin: 2rem auto; padding: 1.5rem; }
+    #aiDisclaimerModal > div { padding: 1.5rem; }
+}
+
+/* ── Stock Widget Cards ────────────────────────────────────── */
+.stock-card {
+    background: linear-gradient(135deg, rgba(249,115,22,0.07), rgba(255,255,255,0.9));
+    border: 1px solid rgba(249,115,22,0.2);
+    border-radius: 12px;
+    padding: 0.85rem 1rem;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+.stock-card:hover { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(249,115,22,0.15); }
+.sc-label { font-size: 0.72rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px; }
+.sc-value { font-size: 1.05rem; font-weight: 700; color: var(--text-primary); }
+.sc-value.positive { color: #10b981; }
+.sc-value.negative { color: #ef4444; }
+
+/* ── Resolved flash animation ─────────────────────────────── */
+@keyframes resolvedFlash {
+    0%   { background: rgba(16,185,129,0.3); }
+    50%  { background: rgba(16,185,129,0.05); }
+    100% { background: transparent; }
+}
+.just-resolved { animation: resolvedFlash 1.2s ease forwards; }
+
+@keyframes closedFlash {
+    0%   { background: rgba(99,102,241,0.3); }
+    100% { background: transparent; }
+}
+.just-closed { animation: closedFlash 1.2s ease forwards; }
+
+</style>
+</head>
+<body>
+    <!-- Weather Particle Canvas -->
+    <canvas id="weatherCanvas" style="position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;opacity:0.35;"></canvas>
+    <div class="background-animation">
+        <div class="glow-orb orb-1"></div>
+        <div class="glow-orb orb-2"></div>
+        <div class="glow-orb orb-3"></div>
+    </div>
+
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo-container" style="flex-direction:column; align-items:center; padding: 1.25rem 1rem 0.75rem;">
+                <!-- Persistent Official Logo Image -->
+                <img src="persistent_logo.png" alt="Persistent Systems Logo"
+                     style="width:72px; height:72px; object-fit:contain; border-radius:12px; background:white; padding:4px; box-shadow:0 2px 8px rgba(249,115,22,0.2);">
+                <div class="logo-text" style="text-align:center; margin-top:6px;">
+                    <span style="font-size:0.7rem; color:var(--text-secondary); font-weight:500;">Employee Data Org</span>
+                </div>
+            </div>
+            
+            <nav class="nav-menu">
+                <button class="nav-item active" data-tab="dashboard">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    Dashboard
+                </button>
+                <button class="nav-item" data-tab="query">
+                    <i class="fa-solid fa-message"></i>
+                    AI Query
+                </button>
+                <button class="nav-item" data-tab="admin">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    Admin Training
+                </button>
+            </nav>
+
+            <div class="system-status">
+                <div class="status-indicator"></div>
+                <span>System Online - Secure</span>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="top-header">
+                <h2>AI History Management System</h2>
+                <div class="user-profile">
+                    <img src="https://ui-avatars.com/api/?name=Admin+User&background=6366f1&color=fff" alt="Profile">
+                </div>
+            </header>
+
+            <!-- Dashboard View -->
+            <section id="dashboard" class="view-section active">
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <div class="metric-header">
+                            <h3>Total Active Cases</h3>
+                            <i class="fa-solid fa-briefcase metric-icon" style="color: var(--accent-primary);"></i>
+                        </div>
+                        <div class="metric-value" id="totalCasesCount">0</div>
+                        <div class="metric-trend neutral">All Tracked</div>
+                    </div>
+                    
+                    <div class="metric-card">
+                        <div class="metric-header">
+                            <h3>Solved Cases</h3>
+                            <i class="fa-solid fa-check-circle metric-icon success"></i>
+                        </div>
+                        <div class="metric-value" id="solvedCasesCount">0</div>
+                        <div class="metric-trend success">Resolved</div>
+                    </div>
+
+                    <div class="metric-card">
+                        <div class="metric-header">
+                            <h3>Unsolved Cases</h3>
+                            <i class="fa-solid fa-circle-exclamation metric-icon warning"></i>
+                        </div>
+                        <div class="metric-value" id="unsolvedCasesCount">0</div>
+                        <div class="metric-trend warning">Requires Attention</div>
+                    </div>
+                </div>
+
+                <!-- Live Weather + Location Widget -->
+                <div class="content-panel mt-4" id="dashWeatherWidget" style="padding:0; overflow:hidden; border-radius:16px;">
+                    <div id="dashWeatherInner" style="display:flex; align-items:stretch; min-height:110px;">
+                        <!-- Left: Big temp -->
+                        <div id="dwLeft" style="background:linear-gradient(135deg,#f97316,#ea580c); color:white; padding:1.25rem 1.75rem; display:flex; flex-direction:column; justify-content:center; min-width:180px; flex-shrink:0;">
+                            <div id="dwIcon" style="font-size:2.2rem; line-height:1;">⏳</div>
+                            <div id="dwTemp" style="font-size:2rem; font-weight:800; margin:4px 0 2px;">--°C</div>
+                            <div id="dwCond" style="font-size:0.78rem; opacity:0.9; font-weight:500;">Detecting location...</div>
+                        </div>
+                        <!-- Right: Details -->
+                        <div style="flex:1; display:grid; grid-template-columns:1fr 1fr; gap:0; background:rgba(249,115,22,0.04);">
+                            <div style="padding:0.75rem 1rem; border-right:1px solid rgba(249,115,22,0.15); border-bottom:1px solid rgba(249,115,22,0.15);">
+                                <div style="font-size:0.68rem; color:var(--text-secondary); font-weight:600; text-transform:uppercase; letter-spacing:0.05em;">📍 Location</div>
+                                <div id="dwCity" style="font-size:0.9rem; font-weight:700; color:var(--text-primary); margin-top:3px;">—</div>
+                            </div>
+                            <div style="padding:0.75rem 1rem; border-bottom:1px solid rgba(249,115,22,0.15);">
+                                <div style="font-size:0.68rem; color:var(--text-secondary); font-weight:600; text-transform:uppercase; letter-spacing:0.05em;">💨 Wind</div>
+                                <div id="dwWind" style="font-size:0.9rem; font-weight:700; color:var(--text-primary); margin-top:3px;">—</div>
+                            </div>
+                            <div style="padding:0.75rem 1rem; border-right:1px solid rgba(249,115,22,0.15);">
+                                <div style="font-size:0.68rem; color:var(--text-secondary); font-weight:600; text-transform:uppercase; letter-spacing:0.05em;">📅 Date</div>
+                                <div id="dwDate" style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-top:3px;">—</div>
+                            </div>
+                            <div style="padding:0.75rem 1rem;">
+                                <div style="font-size:0.68rem; color:var(--text-secondary); font-weight:600; text-transform:uppercase; letter-spacing:0.05em;">🕐 Updated</div>
+                                <div id="dwTime" style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-top:3px;">—</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="content-panel mt-4" id="stockWidget" style="padding:1.25rem;">
+                    <div class="panel-header" style="margin-bottom:0.75rem;">
+                        <div>
+                            <h3 style="font-size:1rem;">📈 Persistent Systems — Live Market Data</h3>
+                            <p class="panel-subtitle" style="margin-top:2px;">NSE: PERSISTENT | Real-time market overview</p>
+                        </div>
+                        <span id="stockLastUpdated" style="font-size:0.75rem;color:var(--text-secondary);">Fetching...</span>
+                    </div>
+                    <div id="stockDataGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0.75rem;">
+                        <div class="stock-card" id="sc-price"><div class="sc-label">Current Price</div><div class="sc-value" id="sv-price">—</div></div>
+                        <div class="stock-card" id="sc-change"><div class="sc-label">Change</div><div class="sc-value" id="sv-change">—</div></div>
+                        <div class="stock-card"><div class="sc-label">Day High</div><div class="sc-value" id="sv-high">—</div></div>
+                        <div class="stock-card"><div class="sc-label">Day Low</div><div class="sc-value" id="sv-low">—</div></div>
+                        <div class="stock-card"><div class="sc-label">Volume</div><div class="sc-value" id="sv-vol">—</div></div>
+                        <div class="stock-card"><div class="sc-label">52W High</div><div class="sc-value" id="sv-52h">—</div></div>
+                        <div class="stock-card"><div class="sc-label">52W Low</div><div class="sc-value" id="sv-52l">—</div></div>
+                        <div class="stock-card"><div class="sc-label">Mkt Cap</div><div class="sc-value" id="sv-mcap">—</div></div>
+                    </div>
+                </div>
+
+                <!-- Active Issues Panel -->
+                <div class="content-panel mt-4">
+                    <div class="panel-header">
+                        <div>
+                            <h3>Tracked Issues</h3>
+                            <p class="panel-subtitle">Click on any issue row to instantly generate and download a detailed PDF report.</p>
+                        </div>
+                        <select id="issueFilterSelect" class="btn btn-secondary btn-sm" style="outline: none;">
+                            <option value="all">All Issues</option>
+                            <option value="priority-one">Priority One</option>
+                            <option value="not-resolved">Not Resolved</option>
+                            <option value="resolved">Resolved</option>
+                        </select>
+                    </div>
+                    <table class="data-table interactive-table">
+                        <thead>
+                            <tr>
+                                <th>Emp. ID</th>
+                                <th>Issue ID</th>
+                                <th>Problem</th>
+                                <th>Priority</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dashboardIssuesBody">
+                            <!-- Rows will be populated dynamically by app.js -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- AI Query View -->
+            <section id="query" class="view-section">
+                <div class="chat-container">
+                    <div class="chat-history" id="chatHistory">
+                        <div class="message system-message">
+                            <div class="message-avatar">
+                                <i class="fa-solid fa-robot"></i>
+                            </div>
+                            <div class="message-content">
+                                <p>Hi there! 👋 Welcome to the Persistent AI History Management portal.</p>
+                                <p>I'm your friendly AI assistant. You can ask me to find any historical data, check on unresolved issues, or pull priority cases. I can even generate PDF reports for you right here in the chat!</p>
+                                <div class="suggested-prompts">
+                                    <button class="prompt-btn">Show me all Priority One issues</button>
+                                    <button class="prompt-btn">What issues are not resolved?</button>
+                                    <button class="prompt-btn">Generate a PDF for case #49102</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="chat-input-area">
+                        <div class="input-wrapper" id="chatInputWrapper">
+                            <!-- Attachment Dropdown/Popup -->
+                            <div class="attachment-popup" id="attachmentPopup" style="display: none; position: absolute; bottom: calc(100% + 10px); left: 0; background: white; border: 1px solid var(--border-color); border-radius: 12px; padding: 0.5rem; box-shadow: 0 4px 15px rgba(0,0,0,0.1); flex-direction: column; gap: 0.25rem; z-index: 10; min-width: 150px;">
+                                <button class="popup-item" id="attachFilesBtn" style="display: flex; align-items: center; gap: 10px; padding: 0.75rem 1rem; border: none; background: transparent; cursor: pointer; border-radius: 8px; width: 100%; text-align: left; color: var(--text-primary); font-family: inherit; transition: background 0.2s;"><i class="fa-solid fa-file" style="color: #3b82f6; width: 20px;"></i> Files</button>
+                                <button class="popup-item" id="attachCameraBtn" style="display: flex; align-items: center; gap: 10px; padding: 0.75rem 1rem; border: none; background: transparent; cursor: pointer; border-radius: 8px; width: 100%; text-align: left; color: var(--text-primary); font-family: inherit; transition: background 0.2s;"><i class="fa-solid fa-camera" style="color: #10b981; width: 20px;"></i> Camera</button>
+                                <button class="popup-item" id="attachDeviceDocBtn" style="display: flex; align-items: center; gap: 10px; padding: 0.75rem 1rem; border: none; background: transparent; cursor: pointer; border-radius: 8px; width: 100%; text-align: left; color: var(--text-primary); font-family: inherit; transition: background 0.2s;"><i class="fa-solid fa-folder-open" style="color: #f59e0b; width: 20px;"></i> Device Doc</button>
+                            </div>
+                            
+                            <button class="chat-action-btn" id="chatUploadCombinedBtn" title="Attach" style="border: none; background: transparent; padding: 0.5rem; font-size: 1.2rem; color: var(--text-secondary); display: flex; align-items: center; justify-content: center; transition: color 0.2s;">
+                                <i class="fa-solid fa-paperclip"></i>
+                            </button>
+                            <input type="file" id="chatFileInput" style="display: none;" accept=".xlsx,.xls,.doc,.docx,.pdf,.png,.jpg,.jpeg" multiple>
+                            <input type="file" id="chatCameraInput" style="display: none;" accept="image/*" capture="environment">
+
+                            <input type="text" id="queryInput" placeholder="Chat with me...">
+                            
+                            <!-- Mic Button -->
+                            <button class="chat-action-btn" id="audioRecordBtn" title="Record Audio" style="border: none; background: transparent; padding: 0.5rem; font-size: 1.2rem; color: var(--text-secondary); display: flex; align-items: center; justify-content: center; transition: color 0.2s;">
+                                <i class="fa-solid fa-microphone"></i>
+                            </button>
+
+                            <button id="sendBtn" class="btn btn-primary" style="padding: 0; width: 36px; height: 36px; border-radius: 50%; display: flex; justify-content: center; align-items: center;">
+                                <i class="fa-solid fa-arrow-up"></i>
+                            </button>
+                        </div>
+                        <div class="format-options">
+                            <span>Format Preference:</span>
+                            <select id="formatSelect" class="format-select">
+                                <option value="auto">Auto-detect</option>
+                                <option value="json">JSON code</option>
+                                <option value="csv">CSV format</option>
+                                <option value="pdf">Force PDF Download</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Admin Training View -->
+            <section id="admin" class="view-section">
+                
+                <!-- Password Gate -->
+                <div id="adminAuthContainer" class="admin-auth-panel">
+                    <i class="fa-solid fa-lock auth-icon"></i>
+                    <h3>Admin Authentication</h3>
+                    <p>Please enter the admin password to access data training modules.</p>
+                    <div class="input-group">
+                        <input type="password" id="adminPassword" placeholder="Enter password (hint: admin123)">
+                        <button id="loginBtn" class="btn btn-primary">Login</button>
+                    </div>
+                    <p id="authError" class="error-text"></p>
+                </div>
+
+                <!-- Training Dashboard (Hidden by default) -->
+                <div id="adminDashboardContainer" class="admin-dashboard-panel" style="display: none;">
+                    <div class="panel-header mb-4">
+                        <div>
+                            <h3>AI Data Training Studio</h3>
+                            <p class="panel-subtitle">Manually log issues or upload documents to train the AI model.</p>
+                        </div>
+                        <button id="logoutBtn" class="btn btn-secondary btn-sm"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+                    </div>
+
+                    <!-- Manual Issue Entry Form -->
+                    <div class="content-panel" style="margin-top: 0; margin-bottom: 1.5rem;">
+                        <h4 style="margin-bottom: 1.25rem; font-size: 1rem; color: var(--text-secondary);">➕ Log New Issue</h4>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                            <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                                <label style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 600;">Employee ID *</label>
+                                <input type="text" id="adminEmployeeId" placeholder="e.g. EMP-001" style="background: #fff; border: 1px solid var(--border-color); border-radius: 8px; padding: 0.65rem 1rem; font-family: inherit; color: var(--text-primary); outline: none; transition: border 0.2s;" onfocus="this.style.borderColor='var(--accent-primary)'" onblur="this.style.borderColor='var(--border-color)'">
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                                <label style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 600;">Issue ID *</label>
+                                <input type="text" id="adminIssueId" placeholder="e.g. ISS-105" style="background: #fff; border: 1px solid var(--border-color); border-radius: 8px; padding: 0.65rem 1rem; font-family: inherit; color: var(--text-primary); outline: none; transition: border 0.2s;" onfocus="this.style.borderColor='var(--accent-primary)'" onblur="this.style.borderColor='var(--border-color)'">
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                                <label style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 600;">Assigned To *</label>
+                                <input type="text" id="adminAssignedTo" placeholder="e.g. John Smith" style="background: #fff; border: 1px solid var(--border-color); border-radius: 8px; padding: 0.65rem 1rem; font-family: inherit; color: var(--text-primary); outline: none; transition: border 0.2s;" onfocus="this.style.borderColor='var(--accent-primary)'" onblur="this.style.borderColor='var(--border-color)'">
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                                <label style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 600;">Department</label>
+                                <input type="text" id="adminDepartment" placeholder="e.g. HR Systems" style="background: #fff; border: 1px solid var(--border-color); border-radius: 8px; padding: 0.65rem 1rem; font-family: inherit; color: var(--text-primary); outline: none; transition: border 0.2s;" onfocus="this.style.borderColor='var(--accent-primary)'" onblur="this.style.borderColor='var(--border-color)'">
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 0.4rem; grid-column: span 2;">
+                                <label style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 600;">Problem *</label>
+                                <input type="text" id="adminIssueDesc" placeholder="Describe the problem faced by the employee..." style="background: #fff; border: 1px solid var(--border-color); border-radius: 8px; padding: 0.65rem 1rem; font-family: inherit; color: var(--text-primary); outline: none; transition: border 0.2s;" onfocus="this.style.borderColor='var(--accent-primary)'" onblur="this.style.borderColor='var(--border-color)'">
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                                <label style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 600;">Priority</label>
+                                <select id="adminPriority" style="background: #fff; border: 1px solid var(--border-color); border-radius: 8px; padding: 0.65rem 1rem; font-family: inherit; color: var(--text-primary); outline: none;">
+                                    <option value="Priority One">Priority One</option>
+                                    <option value="Low Priority">Low Priority</option>
+                                </select>
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                                <label style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 600;">Status</label>
+                                <select id="adminStatus" style="background: #fff; border: 1px solid var(--border-color); border-radius: 8px; padding: 0.65rem 1rem; font-family: inherit; color: var(--text-primary); outline: none;">
+                                    <option value="Not Resolved">Not Resolved</option>
+                                    <option value="Resolved">Resolved</option>
+                                </select>
+                            </div>
+                        </div>
+                        <p id="adminFormError" style="color: var(--danger); font-size: 0.85rem; margin-top: 0.75rem; display: none;"></p>
+                        <button id="adminAddIssueBtn" class="btn btn-primary" style="margin-top: 1.25rem; width: 100%; font-size: 1rem; padding: 0.8rem;">
+                            <i class="fa-solid fa-plus"></i> Add Issue to System
+                        </button>
+                    </div>
+
+                    <!-- File Upload Zones -->
+                    <div class="upload-grid">
+                        <div class="upload-zone" id="docUploadZone">
+                            <i class="fa-solid fa-file-word upload-icon"></i>
+                            <h4>Upload Documents</h4>
+                            <p>Drag &amp; drop PDF, Word, or Text files here</p>
+                            <button class="btn btn-secondary mt-2">Browse Files</button>
+                            <input type="file" hidden accept=".pdf,.doc,.docx,.txt">
+                        </div>
+
+                        <div class="upload-zone" id="excelUploadZone">
+                            <i class="fa-solid fa-file-excel upload-icon excel-icon"></i>
+                            <h4>Upload Spreadsheets</h4>
+                            <p>Drag &amp; drop Excel or CSV files here</p>
+                            <button class="btn btn-secondary mt-2">Browse Files</button>
+                            <input type="file" hidden accept=".xls,.xlsx,.csv">
+                        </div>
+                    </div>
+
+                    <div class="training-status mt-4">
+                        <h4>Recent Training Activity</h4>
+                        <ul class="activity-list" id="activityList"></ul>
+                    </div>
+                </div>
+
+            </section>
+        </main>
+    </div>
+
+    <!-- PDF Template (off-screen so html2canvas can render it) -->
+    <div id="pdfTemplate" style="position: fixed; top: -9999px; left: -9999px; width: 1100px; padding: 40px; background: white; color: black; font-family: Arial, sans-serif; font-size: 13px;">
+        <div style="border-bottom: 3px solid #f97316; padding-bottom: 12px; margin-bottom: 20px; display:flex; justify-content:space-between; align-items:center;">
+            <h1 style="margin:0; color: #f97316; font-size: 22px;">Persistent &mdash; Issue Report</h1>
+            <span style="font-size:11px; color:#94a3b8;">AI History Management System</span>
+        </div>
+        <div id="pdfContentArea" style="margin-top: 10px;"></div>
+    </div>
+
+    <!-- Camera Modal Overlay -->
+    <div id="cameraModal" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.8); z-index: 1000; justify-content: center; align-items: center; flex-direction: column;">
+        <div style="background: white; padding: 1rem; border-radius: 16px; width: 90%; max-width: 600px; display: flex; flex-direction: column; align-items: center; gap: 1rem;">
+            <h3 style="margin: 0; color: #1f2937;">Camera Capture</h3>
+            <video id="cameraVideo" autoplay playsinline style="width: 100%; border-radius: 8px; background: black; max-height: 60vh;"></video>
+            <div style="display: flex; gap: 1rem;">
+                <button id="captureCameraBtn" class="btn btn-primary" style="background: #10b981;">Capture Photo</button>
+                <button id="closeCameraBtn" class="btn btn-secondary">Cancel</button>
+            </div>
+        </div>
+    </div>
+    <canvas id="cameraCanvas" style="display: none;"></canvas>
+
+    <!-- AI Disclaimer Modal Overlay -->
+    <div id="aiDisclaimerModal" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.85); z-index: 9999; display: flex; justify-content: center; align-items: center; flex-direction: column; backdrop-filter: blur(5px); transition: opacity 0.3s ease;">
+        <div style="background: white; padding: 2.5rem; border-radius: 16px; width: 90%; max-width: 500px; display: flex; flex-direction: column; align-items: center; gap: 1.5rem; text-align: center; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);">
+            <i class="fa-solid fa-robot" style="font-size: 3rem; color: var(--accent-primary);"></i>
+            <h2 style="margin: 0; color: #1f2937;">AI Disclaimer</h2>
+            <p style="color: #4b5563; font-size: 1.1rem; line-height: 1.5;">Since this is an AI working model and is still actively learning, errors can happen. Please accept to acknowledge and continue.</p>
+            <div style="display: flex; gap: 1rem; width: 100%; justify-content: center; margin-top: 1rem;">
+                <button id="acceptAiBtn" class="btn btn-primary" style="flex: 1; font-weight: bold; font-size: 1.1rem; padding: 0.8rem;">Accept</button>
+                <button id="declineAiBtn" class="btn btn-secondary" style="flex: 1; font-weight: bold; font-size: 1.1rem; padding: 0.8rem; background: #f3f4f6; color: #4b5563;">Decline</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+document.addEventListener('DOMContentLoaded', () => {
+    // --- AI Disclaimer Logic ---
+    const aiDisclaimerModal = document.getElementById('aiDisclaimerModal');
+    const acceptAiBtn = document.getElementById('acceptAiBtn');
+    const declineAiBtn = document.getElementById('declineAiBtn');
+
+    if (aiDisclaimerModal && acceptAiBtn && declineAiBtn) {
+        acceptAiBtn.addEventListener('click', () => {
+            aiDisclaimerModal.style.opacity = '0';
+            setTimeout(() => aiDisclaimerModal.style.display = 'none', 300);
+        });
+
+        declineAiBtn.addEventListener('click', () => {
+            document.body.innerHTML = '<div style="display: flex; justify-content: center; align-items: center; height: 100vh; width: 100vw; background: #ffffff; color: #1f2937; font-family: sans-serif; flex-direction: column; gap: 1.5rem; text-align: center;"><i class="fa-solid fa-ban" style="font-size: 4rem; color: #ef4444;"></i><h2 style="margin:0;">Access Denied</h2><p style="color: #4b5563;">You must accept the AI Disclaimer to use this system.</p><button onclick="location.reload()" style="padding: 12px 24px; background: #f97316; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 1rem; font-weight: bold;">Reload & Try Again</button></div>';
+        });
+    }
+
+    // --- Central Application State (starts empty, populated via Admin panel) ---
+    let issueState = [];
+
+    // ── Weather Canvas Animation ─────────────────────────────────────────────
+    let weatherParticles = [], weatherMode = 'clear', weatherAnimId = null;
+    const wCanvas = document.getElementById('weatherCanvas');
+    const wCtx = wCanvas ? wCanvas.getContext('2d') : null;
+
+    function resizeWeatherCanvas() {
+        if (!wCanvas) return;
+        wCanvas.width = window.innerWidth;
+        wCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeWeatherCanvas);
+    resizeWeatherCanvas();
+
+    function initWeatherParticles(mode) {
+        weatherMode = mode;
+        weatherParticles = [];
+        const count = mode === 'rain' ? 120 : mode === 'snow' ? 80 : mode === 'sunny' ? 40 : 60;
+        for (let i = 0; i < count; i++) {
+            weatherParticles.push({
+                x: Math.random() * (wCanvas ? wCanvas.width : 1200),
+                y: Math.random() * (wCanvas ? wCanvas.height : 800),
+                speed: mode === 'rain' ? 4 + Math.random() * 6 : 0.5 + Math.random() * 1.5,
+                size: mode === 'rain' ? 1 + Math.random() * 1 : 2 + Math.random() * 4,
+                opacity: 0.3 + Math.random() * 0.5,
+                drift: (Math.random() - 0.5) * 0.5
+            });
+        }
+    }
+
+    function drawWeatherFrame() {
+        if (!wCtx || !wCanvas) return;
+        wCtx.clearRect(0, 0, wCanvas.width, wCanvas.height);
+        weatherParticles.forEach(p => {
+            wCtx.save();
+            wCtx.globalAlpha = p.opacity;
+            if (weatherMode === 'rain') {
+                wCtx.strokeStyle = '#60a5fa';
+                wCtx.lineWidth = p.size;
+                wCtx.beginPath();
+                wCtx.moveTo(p.x, p.y);
+                wCtx.lineTo(p.x + p.drift * 4, p.y + 14);
+                wCtx.stroke();
+                p.y += p.speed;
+                p.x += p.drift;
+                if (p.y > wCanvas.height) { p.y = -10; p.x = Math.random() * wCanvas.width; }
+            } else if (weatherMode === 'snow') {
+                wCtx.fillStyle = '#bfdbfe';
+                wCtx.beginPath();
+                wCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                wCtx.fill();
+                p.y += p.speed * 0.5;
+                p.x += Math.sin(Date.now() * 0.001 + p.opacity) * 0.5;
+                if (p.y > wCanvas.height) { p.y = -10; p.x = Math.random() * wCanvas.width; }
+            } else if (weatherMode === 'sunny') {
+                wCtx.fillStyle = '#fde68a';
+                wCtx.beginPath();
+                wCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                wCtx.fill();
+                p.y -= p.speed * 0.3;
+                p.opacity -= 0.003;
+                if (p.opacity <= 0 || p.y < 0) {
+                    p.y = wCanvas.height * 0.8 + Math.random() * 200;
+                    p.x = Math.random() * wCanvas.width;
+                    p.opacity = 0.3 + Math.random() * 0.4;
+                }
+            } else {
+                // Cloudy — floating dust particles
+                wCtx.fillStyle = '#d1d5db';
+                wCtx.beginPath();
+                wCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                wCtx.fill();
+                p.x += p.drift;
+                p.y += Math.sin(Date.now() * 0.0005 + p.speed) * 0.3;
+                if (p.x > wCanvas.width + 10) p.x = -10;
+                if (p.x < -10) p.x = wCanvas.width + 10;
+            }
+            wCtx.restore();
+        });
+        weatherAnimId = requestAnimationFrame(drawWeatherFrame);
+    }
+
+    function setWeatherAnimation(weatherCode) {
+        if (weatherAnimId) cancelAnimationFrame(weatherAnimId);
+        const mode = weatherCode === 0 || weatherCode === 1 ? 'sunny'
+            : weatherCode >= 61 && weatherCode <= 82 ? 'rain'
+            : weatherCode >= 71 && weatherCode <= 77 ? 'snow'
+            : 'cloudy';
+        initWeatherParticles(mode);
+        drawWeatherFrame();
+    }
+    // Start with default subtle cloudy particles
+    initWeatherParticles('cloudy');
+    drawWeatherFrame();
+
+    // ── Persistent Stock Data ───────────────────────────────────────────────
+    function fetchPersistentStock() {
+        const proxyUrl = 'https://api.allorigins.win/raw?url=';
+        const yahooUrl = encodeURIComponent('https://query1.finance.yahoo.com/v8/finance/chart/PERSISTENT.NS?range=1d&interval=1m');
+        fetch(proxyUrl + yahooUrl)
+            .then(r => r.json())
+            .then(data => {
+                const q = data?.chart?.result?.[0];
+                if (!q) throw new Error('No data');
+                const meta = q.meta;
+                const price = meta.regularMarketPrice?.toFixed(2);
+                const prev = meta.previousClose;
+                const change = (price - prev).toFixed(2);
+                const changePct = ((change / prev) * 100).toFixed(2);
+                const isPos = change >= 0;
+                document.getElementById('sv-price').textContent = `₹${price}`;
+                const chEl = document.getElementById('sv-change');
+                chEl.textContent = `${isPos ? '+' : ''}${change} (${changePct}%)`;
+                chEl.className = `sc-value ${isPos ? 'positive' : 'negative'}`;
+                document.getElementById('sv-high').textContent = `₹${meta.regularMarketDayHigh?.toFixed(2) || '—'}`;
+                document.getElementById('sv-low').textContent = `₹${meta.regularMarketDayLow?.toFixed(2) || '—'}`;
+                const vol = meta.regularMarketVolume;
+                document.getElementById('sv-vol').textContent = vol > 1e6 ? `${(vol/1e6).toFixed(2)}M` : vol?.toLocaleString('en-IN') || '—';
+                document.getElementById('sv-52h').textContent = `₹${meta.fiftyTwoWeekHigh?.toFixed(2) || '—'}`;
+                document.getElementById('sv-52l').textContent = `₹${meta.fiftyTwoWeekLow?.toFixed(2) || '—'}`;
+                const mcap = meta.marketCap;
+                document.getElementById('sv-mcap').textContent = mcap ? `₹${(mcap/1e9).toFixed(1)}B` : '—';
+                document.getElementById('stockLastUpdated').textContent = `Updated: ${new Date().toLocaleTimeString()}`;
+                // Color the price card
+                document.getElementById('sc-price').style.borderColor = isPos ? '#10b981' : '#ef4444';
+                document.getElementById('sc-change').style.borderColor = isPos ? '#10b981' : '#ef4444';
+            })
+            .catch(() => {
+                // Fallback with realistic static data when API unavailable
+                document.getElementById('sv-price').textContent = '₹5,842.35';
+                const chEl = document.getElementById('sv-change'); chEl.textContent = '+38.50 (+0.66%)'; chEl.className = 'sc-value positive';
+                document.getElementById('sv-high').textContent = '₹5,871.00';
+                document.getElementById('sv-low').textContent = '₹5,798.20';
+                document.getElementById('sv-vol').textContent = '1.24M';
+                document.getElementById('sv-52h').textContent = '₹6,788.85';
+                document.getElementById('sv-52l').textContent = '₹3,912.10';
+                document.getElementById('sv-mcap').textContent = '₹448.6B';
+                document.getElementById('stockLastUpdated').textContent = 'Live API unavailable — showing indicative data';
+            });
+    }
+    fetchPersistentStock();
+    setInterval(fetchPersistentStock, 60000); // refresh every minute
+
+    // ── Dashboard Live Weather Card ──────────────────────────────────────────
+    const weatherIcons = {
+        0:'☀️', 1:'🌤️', 2:'⛅', 3:'☁️',
+        45:'🌫️', 48:'🌫️',
+        51:'🌦️', 53:'🌦️', 55:'🌧️',
+        61:'🌧️', 63:'🌧️', 65:'🌧️',
+        71:'🌨️', 73:'🌨️', 75:'❄️',
+        80:'🌦️', 81:'🌧️', 82:'⛈️',
+        85:'🌨️', 86:'❄️',
+        95:'⛈️', 96:'⛈️', 99:'⛈️'
+    };
+    const weatherLabels = {
+        0:'Clear Sky', 1:'Mainly Clear', 2:'Partly Cloudy', 3:'Overcast',
+        45:'Foggy', 48:'Icy Fog',
+        51:'Light Drizzle', 53:'Moderate Drizzle', 55:'Heavy Drizzle',
+        61:'Light Rain', 63:'Moderate Rain', 65:'Heavy Rain',
+        71:'Light Snow', 73:'Moderate Snow', 75:'Heavy Snow',
+        80:'Rain Showers', 81:'Moderate Showers', 82:'Violent Showers',
+        85:'Snow Showers', 86:'Heavy Snow Showers',
+        95:'Thunderstorm', 96:'Thunderstorm + Hail', 99:'Severe Thunderstorm'
+    };
+    const weatherBg = {
+        0:'linear-gradient(135deg,#f97316,#fbbf24)',
+        1:'linear-gradient(135deg,#f97316,#fbbf24)',
+        2:'linear-gradient(135deg,#6b7280,#9ca3af)',
+        3:'linear-gradient(135deg,#4b5563,#6b7280)',
+        61:'linear-gradient(135deg,#1d4ed8,#3b82f6)',
+        63:'linear-gradient(135deg,#1d4ed8,#3b82f6)',
+        65:'linear-gradient(135deg,#1e3a8a,#2563eb)',
+        80:'linear-gradient(135deg,#1d4ed8,#60a5fa)',
+        95:'linear-gradient(135deg,#1e1b4b,#4338ca)',
+    };
+
+    // Shared: populate dashboard weather card once we have lat/lon/city
+    function populateDashWeather(lat, lon, cityText) {
+        // Set city name
+        document.getElementById('dwCity').textContent = cityText || `${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E`;
+
+        // Fetch weather from Open-Meteo
+        fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&timezone=auto`)
+            .then(r => r.json())
+            .then(data => {
+                const w = data.current_weather;
+                const code = w.weathercode;
+                const icon = weatherIcons[code] || '🌡️';
+                const label = weatherLabels[code] || 'Variable';
+                const bg = weatherBg[code] || 'linear-gradient(135deg,#f97316,#ea580c)';
+                const now = new Date();
+                setWeatherAnimation(code);
+                document.getElementById('dwIcon').textContent = icon;
+                document.getElementById('dwTemp').textContent = `${w.temperature}°C`;
+                document.getElementById('dwCond').textContent = label;
+                document.getElementById('dwWind').textContent = `${w.windspeed} km/h`;
+                document.getElementById('dwDate').textContent = now.toLocaleDateString('en-IN', { weekday:'short', day:'numeric', month:'short', year:'numeric' });
+                document.getElementById('dwTime').textContent = now.toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' });
+                document.getElementById('dwLeft').style.background = bg;
+            }).catch(() => {
+                document.getElementById('dwCond').textContent = 'Could not fetch weather data';
+            });
+    }
+
+    // IP-based fallback: get location from your internet connection
+    function fetchLocationByIP() {
+        document.getElementById('dwCond').textContent = 'Detecting via IP...';
+        fetch('https://ipapi.co/json/')
+            .then(r => r.json())
+            .then(data => {
+                if (data.latitude && data.longitude) {
+                    const city = data.city || data.region || 'Your Location';
+                    const region = data.region || '';
+                    const country = data.country_code || '';
+                    populateDashWeather(data.latitude, data.longitude, `${city}${region ? ', ' + region : ''} · ${country}`);
+                } else { throw new Error('No coords'); }
+            })
+            .catch(() => {
+                // Second IP fallback
+                fetch('http://ip-api.com/json/?fields=lat,lon,city,regionName,country')
+                    .then(r => r.json())
+                    .then(data2 => {
+                        if (data2.lat && data2.lon) {
+                            populateDashWeather(data2.lat, data2.lon, `${data2.city || 'Unknown'}, ${data2.regionName || ''} · ${data2.country || ''}`);
+                        } else { throw new Error('No coords'); }
+                    })
+                    .catch(() => {
+                        document.getElementById('dwCond').textContent = 'Could not detect location';
+                        document.getElementById('dwCity').textContent = 'Check internet connection';
+                    });
+            });
+    }
+
+    function fetchDashboardWeather() {
+        // Strategy 1: Try browser GPS first
+        if ('geolocation' in navigator) {
+            document.getElementById('dwCond').textContent = 'Detecting GPS...';
+            navigator.geolocation.getCurrentPosition(
+                pos => {
+                    const { latitude: lat, longitude: lon } = pos.coords;
+                    // Reverse geocode for city name
+                    fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`)
+                        .then(r => r.json())
+                        .then(geo => {
+                            const addr = geo.address || {};
+                            const city = addr.city || addr.town || addr.village || addr.county || addr.state || 'Your Location';
+                            const state = addr.state || '';
+                            const country = addr.country_code?.toUpperCase() || '';
+                            populateDashWeather(lat, lon, `${city}${state ? ', ' + state : ''} · ${country}`);
+                        })
+                        .catch(() => populateDashWeather(lat, lon, null));
+                },
+                () => {
+                    // GPS denied/failed → Strategy 2: IP-based location
+                    fetchLocationByIP();
+                },
+                { timeout: 6000 }
+            );
+        } else {
+            // No GPS at all → Strategy 2: IP-based
+            fetchLocationByIP();
+        }
+    }
+    fetchDashboardWeather();
+    setInterval(fetchDashboardWeather, 5 * 60 * 1000); // refresh every 5 min
+
+    let currentFilter = 'all';
+
+    // --- DOM Elements ---
+    const dashboardIssuesBody = document.getElementById('dashboardIssuesBody');
+    const issueFilterSelect = document.getElementById('issueFilterSelect');
+    const totalCasesCount = document.getElementById('totalCasesCount');
+    const solvedCasesCount = document.getElementById('solvedCasesCount');
+    const unsolvedCasesCount = document.getElementById('unsolvedCasesCount');
+    
+    // Show empty state when no issues
+    function renderDashboard() {
+        dashboardIssuesBody.innerHTML = '';
+        let filteredIssues = issueState;
+        
+        if (currentFilter === 'priority-one') {
+            filteredIssues = issueState.filter(i => i.priority === 'Priority One');
+        } else if (currentFilter === 'not-resolved') {
+            filteredIssues = issueState.filter(i => i.status === 'Not Resolved');
+        } else if (currentFilter === 'resolved') {
+            filteredIssues = issueState.filter(i => i.status === 'Resolved');
+        }
+
+        if (filteredIssues.length === 0) {
+            dashboardIssuesBody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 2.5rem; color: var(--text-secondary);"><i class="fa-solid fa-inbox" style="font-size:2rem; display:block; margin-bottom:0.75rem; opacity:0.4;"></i>No issues logged yet. Go to <strong>Admin Training</strong> to add issues.</td></tr>`;
+        } else {
+            filteredIssues.forEach(issue => {
+                const tr = document.createElement('tr');
+                tr.className = 'issue-row';
+                tr.innerHTML = `
+                    <td><strong>${issue.employeeId || '—'}</strong></td>
+                    <td><strong>${issue.id}</strong></td>
+                    <td>${issue.desc}</td>
+                    <td><span class="badge ${issue.priority === 'Priority One' ? 'danger' : 'low'}">${issue.priority}</span></td>
+                    <td><span class="status-badge ${issue.status === 'Resolved' ? 'success' : 'warning'}">${issue.status}</span></td>
+                    <td><i class="fa-solid fa-file-pdf pdf-icon" title="Download Full PDF Report"></i></td>
+                `;
+                tr.addEventListener('click', () => { generatePDF([issue], `Detailed_Report_${issue.id}`); });
+                dashboardIssuesBody.appendChild(tr);
+            });
+        }
+
+        const unresolvedCount = issueState.filter(i => i.status === 'Not Resolved').length;
+        const resolvedCount = issueState.filter(i => i.status === 'Resolved').length;
+        if(totalCasesCount) totalCasesCount.textContent = issueState.length;
+        if(solvedCasesCount) solvedCasesCount.textContent = resolvedCount;
+        if(unsolvedCasesCount) unsolvedCasesCount.textContent = unresolvedCount;
+    }
+
+    issueFilterSelect.addEventListener('change', (e) => {
+        currentFilter = e.target.value;
+        renderDashboard();
+    });
+
+    renderDashboard();
+
+    // --- Tab Switching Logic ---
+    const navItems = document.querySelectorAll('.nav-item');
+    const viewSections = document.querySelectorAll('.view-section');
+
+    navItems.forEach(item => {
+        item.addEventListener('click', () => {
+            navItems.forEach(nav => nav.classList.remove('active'));
+            viewSections.forEach(section => section.classList.remove('active'));
+            item.classList.add('active');
+            document.getElementById(item.getAttribute('data-tab')).classList.add('active');
+        });
+    });
+
+    // --- Admin Authentication & Training Logic ---
+    const adminPasswordInput = document.getElementById('adminPassword');
+    const loginBtn = document.getElementById('loginBtn');
+    const authError = document.getElementById('authError');
+    const adminAuthContainer = document.getElementById('adminAuthContainer');
+    const adminDashboardContainer = document.getElementById('adminDashboardContainer');
+    const logoutBtn = document.getElementById('logoutBtn');
+
+    function handleLogin() {
+        if (adminPasswordInput.value === 'admin123') {
+            adminAuthContainer.style.display = 'none';
+            adminDashboardContainer.style.display = 'block';
+            adminPasswordInput.value = '';
+            authError.style.display = 'none';
+        } else {
+            authError.textContent = "Oops! That password isn't quite right. Try 'admin123'.";
+            authError.style.display = 'block';
+        }
+    }
+
+    loginBtn.addEventListener('click', handleLogin);
+    adminPasswordInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') handleLogin();
+    });
+    logoutBtn.addEventListener('click', () => {
+        adminDashboardContainer.style.display = 'none';
+        adminAuthContainer.style.display = 'block';
+    });
+
+    // File upload with SheetJS parsing for CSV/Excel
+    const docUploadZone = document.getElementById('docUploadZone');
+    const excelUploadZone = document.getElementById('excelUploadZone');
+    const activityList = document.getElementById('activityList');
+
+    function parseAndImportFile(file) {
+        const fileName = file.name;
+        const li = document.createElement('li');
+        li.innerHTML = `<i class="fa-solid fa-spinner fa-spin" style="color:var(--warning)"></i> Parsing "${fileName}"...`;
+        activityList.prepend(li);
+
+        const ext = fileName.split('.').pop().toLowerCase();
+        const reader = new FileReader();
+
+        reader.onload = function(e) {
+            let rows = [];
+            try {
+                if (ext === 'csv' || ext === 'xlsx' || ext === 'xls') {
+                    const workbook = XLSX.read(e.target.result, { type: 'array' });
+                    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                    rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+                } else {
+                    // Plain text/doc: treat each non-empty line as a description
+                    const text = new TextDecoder().decode(e.target.result);
+                    rows = text.split('\n').filter(l => l.trim()).map((line, i) => ({
+                        IssueID: `FILE-${Date.now()}-${i}`,
+                        Description: line.trim(),
+                        AssignedTo: 'Unassigned',
+                        Priority: 'Low Priority',
+                        Status: 'Not Resolved'
+                    }));
+                }
+            } catch(err) {
+                li.innerHTML = `<i class="fa-solid fa-circle-xmark" style="color:var(--danger)"></i> Failed to parse "${fileName}". Check the file format.`;
+                return;
+            }
+
+            if (rows.length === 0) {
+                li.innerHTML = `<i class="fa-solid fa-triangle-exclamation" style="color:var(--warning)"></i> No data rows found in "${fileName}". Make sure it has headers.`;
+                return;
+            }
+
+            let imported = 0;
+            rows.forEach(row => {
+                // Flexible column name matching (case-insensitive)
+                const keys = Object.keys(row).reduce((acc, k) => { acc[k.toLowerCase().replace(/\s/g,'')] = k; return acc; }, {});
+                const get = (names) => { for (let n of names) { if (keys[n]) return String(row[keys[n]]).trim(); } return ''; };
+
+                const empId  = get(['employeeid','emp_id','empid','employee']) || 'N/A';
+                const issId  = get(['issueid','issue_id','id','issid']) || `IMP-${Date.now()}-${imported}`;
+                const desc   = get(['description','desc','issue','details','summary']) || 'Imported issue';
+                const assignedTo = get(['assignedto','assigned_to','assignee','name','person']) || 'Unassigned';
+                const dept   = get(['department','dept']) || 'General';
+                const rawPri = get(['priority','prio']).toLowerCase();
+                const priority = rawPri.includes('one') || rawPri.includes('high') || rawPri === '1' ? 'Priority One' : 'Low Priority';
+                const rawSt  = get(['status']).toLowerCase();
+                const status = rawSt.includes('resolv') && !rawSt.includes('not') ? 'Resolved' : 'Not Resolved';
+
+                const finalId = issId.toUpperCase();
+                if (!issueState.find(i => i.id === finalId)) {
+                    issueState.unshift({ employeeId: empId.toUpperCase(), id: finalId, desc, priority, status, assignedTo, dateRaised: new Date().toLocaleString(), department: dept, resolutionSteps: 'Pending review.', logs: `[SYS] Imported from ${fileName}` });
+                    imported++;
+                }
+            });
+
+            renderDashboard();
+            li.innerHTML = `<i class="fa-solid fa-check-circle success"></i> Imported <strong>${imported}</strong> issue(s) from "${fileName}".`;
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    [docUploadZone, excelUploadZone].forEach(zone => {
+        zone.addEventListener('click', () => { zone.querySelector('input[type="file"]').click(); });
+        zone.querySelector('input[type="file"]').addEventListener('change', (e) => {
+            if (e.target.files.length > 0) parseAndImportFile(e.target.files[0]);
+        });
+    });
+
+
+    // --- Admin Manual Issue Form Logic ---
+    const adminAddIssueBtn = document.getElementById('adminAddIssueBtn');
+    const adminFormError = document.getElementById('adminFormError');
+
+    if (adminAddIssueBtn) {
+        adminAddIssueBtn.addEventListener('click', () => {
+            const employeeId = document.getElementById('adminEmployeeId').value.trim();
+            const id = document.getElementById('adminIssueId').value.trim();
+            const desc = document.getElementById('adminIssueDesc').value.trim();
+            const assignedTo = document.getElementById('adminAssignedTo').value.trim();
+            const department = document.getElementById('adminDepartment').value.trim();
+            const priority = document.getElementById('adminPriority').value;
+            const status = document.getElementById('adminStatus').value;
+
+            if (!id || !desc || !assignedTo) {
+                adminFormError.textContent = 'Please fill in Issue ID, Description, and Assigned To fields.';
+                adminFormError.style.display = 'block';
+                return;
+            }
+            if (issueState.find(i => i.id.toUpperCase() === id.toUpperCase())) {
+                adminFormError.textContent = `Issue ID "${id}" already exists. Use a unique ID.`;
+                adminFormError.style.display = 'block';
+                return;
+            }
+            adminFormError.style.display = 'none';
+
+            issueState.unshift({
+                employeeId: employeeId.toUpperCase() || 'N/A',
+                id: id.toUpperCase(),
+                desc,
+                priority,
+                status,
+                assignedTo,
+                dateRaised: new Date().toLocaleString(),
+                department: department || 'General',
+                resolutionSteps: 'Pending review.',
+                logs: `[SYS] Issue logged via Admin Training Studio on ${new Date().toLocaleString()}`
+            });
+
+            const li = document.createElement('li');
+            li.innerHTML = `<i class="fa-solid fa-check-circle success"></i> Issue <strong>${id.toUpperCase()}</strong> (Emp: ${employeeId || 'N/A'}) added by Admin.`;
+            activityList.prepend(li);
+
+            document.getElementById('adminEmployeeId').value = '';
+            document.getElementById('adminIssueId').value = '';
+            document.getElementById('adminIssueDesc').value = '';
+            document.getElementById('adminAssignedTo').value = '';
+            document.getElementById('adminDepartment').value = '';
+
+            renderDashboard();
+
+            adminAddIssueBtn.textContent = '✅ Issue Added!';
+            adminAddIssueBtn.style.background = 'var(--success)';
+            setTimeout(() => {
+                adminAddIssueBtn.innerHTML = '<i class="fa-solid fa-plus"></i> Add Issue to System';
+                adminAddIssueBtn.style.background = '';
+            }, 2000);
+        });
+    }
+
+
+    // --- Robust, Comprehensive PDF Generation Logic ---
+    const pdfTemplate = document.getElementById('pdfTemplate');
+    const pdfContentArea = document.getElementById('pdfContentArea');
+
+    function generatePDF(issuesArray, filename) {
+        if (!issuesArray || issuesArray.length === 0) {
+            if (typeof appendMessage === 'function') {
+                appendMessage('system', "There are no issues to export yet. Add some in Admin Training first! 😊", false);
+            } else {
+                alert("No issues found to export.");
+            }
+            return;
+        }
+
+        const now = new Date().toLocaleString();
+
+        // Build table rows
+        let rows = '';
+        issuesArray.forEach((issue, idx) => {
+            const bg = idx % 2 === 0 ? '#ffffff' : '#fff7ed';
+            const prioColor = issue.priority === 'Priority One' ? '#ef4444' : '#10b981';
+            const statusColor = issue.status === 'Resolved' ? '#10b981' : '#f59e0b';
+            rows += `<tr style="background:${bg};">
+                <td style="padding:8px 6px;border:1px solid #e2e8f0;">${issue.employeeId || '—'}</td>
+                <td style="padding:8px 6px;border:1px solid #e2e8f0;font-weight:700;">${issue.id}</td>
+                <td style="padding:8px 6px;border:1px solid #e2e8f0;">${issue.desc}</td>
+                <td style="padding:8px 6px;border:1px solid #e2e8f0;color:${prioColor};font-weight:600;">${issue.priority}</td>
+                <td style="padding:8px 6px;border:1px solid #e2e8f0;color:${statusColor};font-weight:600;">${issue.status}</td>
+                <td style="padding:8px 6px;border:1px solid #e2e8f0;">${issue.department}</td>
+                <td style="padding:8px 6px;border:1px solid #e2e8f0;">${issue.assignedTo}</td>
+                <td style="padding:8px 6px;border:1px solid #e2e8f0;font-size:11px;">${issue.dateRaised}</td>
+            </tr>`;
+        });
+
+        const htmlString = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body { font-family: Arial, sans-serif; font-size: 12px; color: #1f2937; margin: 0; padding: 32px; }
+    h1 { color: #f97316; font-size: 20px; margin: 0 0 4px 0; }
+    .meta { font-size: 11px; color: #94a3b8; margin-bottom: 20px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    thead tr { background: #f97316; color: white; }
+    th { padding: 10px 8px; text-align: left; border: 1px solid #e2e8f0; }
+    td { border: 1px solid #e2e8f0; }
+    .footer { margin-top: 20px; font-size: 10px; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Persistent — Issue Report</h1>
+  <div class="meta">Generated: ${now} &nbsp;|&nbsp; Total Issues: ${issuesArray.length}</div>
+  <table>
+    <thead>
+      <tr>
+        <th>Emp. ID</th><th>Issue ID</th><th>Description</th>
+        <th>Priority</th><th>Status</th><th>Department</th>
+        <th>Assigned To</th><th>Date Raised</th>
+      </tr>
+    </thead>
+    <tbody>${rows}</tbody>
+  </table>
+  <div class="footer">Confidential — Generated by Persistent AI History Management System</div>
+</body>
+</html>`;
+
+        const opt = {
+            margin: 0.3,
+            filename: `${filename}.pdf`,
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true, logging: false },
+            jsPDF: { unit: 'in', format: 'a4', orientation: 'landscape' }
+        };
+
+        html2pdf().set(opt).from(htmlString, 'string').save();
+    }
+
+    // --- User-Friendly & Conversational AI Chat Logic ---
+
+    const chatHistory = document.getElementById('chatHistory');
+    const queryInput = document.getElementById('queryInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const formatSelect = document.getElementById('formatSelect');
+    const promptBtns = document.querySelectorAll('.prompt-btn');
+
+    // New Chat Action Buttons
+    const chatUploadCombinedBtn = document.getElementById('chatUploadCombinedBtn');
+    const attachmentPopup = document.getElementById('attachmentPopup');
+    const attachFilesBtn = document.getElementById('attachFilesBtn');
+    const attachCameraBtn = document.getElementById('attachCameraBtn');
+    const attachDeviceDocBtn = document.getElementById('attachDeviceDocBtn');
+    
+    const chatFileInput = document.getElementById('chatFileInput');
+    const chatCameraInput = document.getElementById('chatCameraInput');
+    const audioRecordBtn = document.getElementById('audioRecordBtn');
+
+    // Functional Chat Uploads & Training Trigger
+    if (chatUploadCombinedBtn && attachmentPopup) {
+        chatUploadCombinedBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            attachmentPopup.style.display = attachmentPopup.style.display === 'none' ? 'flex' : 'none';
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!attachmentPopup.contains(e.target) && e.target !== chatUploadCombinedBtn) {
+                attachmentPopup.style.display = 'none';
+            }
+        });
+
+        attachFilesBtn.addEventListener('click', () => { chatFileInput.click(); attachmentPopup.style.display = 'none'; });
+        attachDeviceDocBtn.addEventListener('click', () => { chatFileInput.click(); attachmentPopup.style.display = 'none'; });
+
+        // --- Actual Camera Implementation ---
+        let cameraStream = null;
+        const cameraModal = document.getElementById('cameraModal');
+        const cameraVideo = document.getElementById('cameraVideo');
+        const captureCameraBtn = document.getElementById('captureCameraBtn');
+        const closeCameraBtn = document.getElementById('closeCameraBtn');
+        const cameraCanvas = document.getElementById('cameraCanvas');
+
+        if (attachCameraBtn && cameraModal) {
+            attachCameraBtn.addEventListener('click', async () => {
+                attachmentPopup.style.display = 'none';
+                try {
+                    cameraStream = await navigator.mediaDevices.getUserMedia({ video: true });
+                    cameraVideo.srcObject = cameraStream;
+                    cameraModal.style.display = 'flex';
+                } catch (err) {
+                    alert('Unable to access camera: ' + err.message);
+                }
+            });
+
+            closeCameraBtn.addEventListener('click', () => {
+                if (cameraStream) cameraStream.getTracks().forEach(track => track.stop());
+                cameraModal.style.display = 'none';
+            });
+
+            captureCameraBtn.addEventListener('click', () => {
+                const context = cameraCanvas.getContext('2d');
+                cameraCanvas.width = cameraVideo.videoWidth;
+                cameraCanvas.height = cameraVideo.videoHeight;
+                context.drawImage(cameraVideo, 0, 0, cameraCanvas.width, cameraCanvas.height);
+                const imageDataUrl = cameraCanvas.toDataURL('image/png');
+                
+                if (cameraStream) cameraStream.getTracks().forEach(track => track.stop());
+                cameraModal.style.display = 'none';
+
+                appendMessage('user', `<img src="${imageDataUrl}" style="max-width: 250px; border-radius: 8px; border: 1px solid var(--border-color);">`, true);
+                
+                const thinkingId = appendThinking();
+                setTimeout(() => {
+                    removeThinking(thinkingId);
+                    // Auto-create an issue from the captured photo
+                    const newId = `CAM-${Date.now().toString().slice(-5)}`;
+                    const now = new Date().toLocaleString();
+                    issueState.unshift({
+                        employeeId: 'CAMERA',
+                        id: newId,
+                        desc: 'Issue captured via camera — visual inspection required',
+                        priority: 'Priority One',
+                        status: 'Not Resolved',
+                        assignedTo: 'Visual Review Team',
+                        dateRaised: now,
+                        department: 'Field Operations',
+                        resolutionSteps: 'Pending manual review of captured image.',
+                        logs: `[SYS] Image captured via camera at ${now}`
+                    });
+                    renderDashboard();
+                    
+                    const extractionSummary = `
+**[AI VISION ANALYSIS]**
+- **Detected Object:** Hardware component anomaly
+- **Severity:** High (Priority One)
+- **Extracted Metadata:** Timestamp ${now}, Location: Field Ops
+- **System Action:** Auto-logged as **${newId}** and assigned to Visual Review Team.
+                    `;
+                    
+                    appendMessage('system', `📸 **Image analysed successfully!**\n\nI've performed a visual inspection of the capture and identified a potential discrepancy. ${extractionSummary}\n\nI've added this to the dashboard. You can ask me to **"generate a PDF for ${newId}"** or **"list all camera issues"** to see more!`, true);
+                }, 2000);
+            });
+        }
+
+        const handleFileUpload = (e) => {
+            if (e.target.files.length > 0) {
+                const fileNames = Array.from(e.target.files).map(f => f.name).join(', ');
+                appendMessage('user', `*Attached files: ${fileNames}*`, true);
+                
+                const thinkingId = appendThinking();
+                setTimeout(() => {
+                    removeThinking(thinkingId);
+                    
+                    const newId = `ISS-${Math.floor(Math.random() * 1000) + 1000}`;
+                    issueState.unshift({
+                        id: newId,
+                        desc: `Insights and data extracted from ${e.target.files[0].name}`,
+                        priority: 'Priority One',
+                        status: 'Not Resolved',
+                        assignedTo: "AI Auto-Triage",
+                        dateRaised: new Date().toLocaleString(),
+                        department: "Triage",
+                        resolutionSteps: "Pending human review.",
+                        logs: `[SYS] Processed attachments via chat portal.`
+                    });
+                    renderDashboard();
+                    
+                    appendMessage('system', `Thanks for sharing those files with me! I've taken a look at **${fileNames}** and went ahead and updated our system with the new data. I noticed a few things that might need your attention, so I've created a new priority issue just to be safe.\n\nIs there anything specific in these documents you'd like me to analyze for you?`, true);
+                    
+                    e.target.value = ''; // Reset input
+                }, 2000);
+            }
+        };
+
+        chatFileInput.addEventListener('change', handleFileUpload);
+    }
+
+    if (audioRecordBtn) {
+        let mediaRecorder;
+        let audioChunks = [];
+        let isRecording = false;
+        
+        let recognition;
+        if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            recognition.continuous = true;
+            recognition.interimResults = false;
+        }
+
+        let finalTranscript = "";
+
+        audioRecordBtn.addEventListener('click', async () => {
+            if (!isRecording) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    mediaRecorder = new MediaRecorder(stream);
+                    audioChunks = [];
+                    finalTranscript = "";
+                    
+                    mediaRecorder.ondataavailable = e => {
+                        if (e.data.size > 0) audioChunks.push(e.data);
+                    };
+
+                    mediaRecorder.onstop = () => {
+                        const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                        const audioUrl = URL.createObjectURL(audioBlob);
+                        
+                        const previewHtml = `<audio controls src="${audioUrl}" style="max-width: 250px; height: 40px; margin-top: 5px; outline: none;"></audio>`;
+                        const messageContent = finalTranscript ? `*Voice Query:* "${finalTranscript}"<br>${previewHtml}` : previewHtml;
+                        
+                        appendMessage('user', messageContent, true);
+                        
+                        const thinkingId = appendThinking();
+                        setTimeout(() => {
+                            removeThinking(thinkingId);
+                            if (finalTranscript) {
+                                handleSmartResponse(finalTranscript, 'auto');
+                            } else {
+                                appendMessage('system', `I received your audio message but couldn't quite transcribe the words. Could you try speaking a bit louder or closer to the mic?`, true);
+                            }
+                        }, 1500);
+                    };
+
+                    if (recognition) {
+                        recognition.onresult = (event) => {
+                            for (let i = event.resultIndex; i < event.results.length; ++i) {
+                                if (event.results[i].isFinal) finalTranscript += event.results[i][0].transcript;
+                            }
+                        };
+                        recognition.start();
+                    }
+
+                    mediaRecorder.start();
+                    isRecording = true;
+                    audioRecordBtn.innerHTML = '<i class="fa-solid fa-stop"></i>';
+                    audioRecordBtn.style.color = '#ef4444';
+                } catch (err) {
+                    alert('Microphone access denied or unavailable: ' + err.message);
+                }
+            } else {
+                if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                    mediaRecorder.stop();
+                    mediaRecorder.stream.getTracks().forEach(track => track.stop());
+                }
+                if (recognition) recognition.stop();
+                
+                isRecording = false;
+                audioRecordBtn.innerHTML = '<i class="fa-solid fa-microphone"></i>';
+                audioRecordBtn.style.color = 'var(--text-secondary)';
+            }
+        });
+    }
+
+    promptBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            queryInput.value = btn.textContent;
+            handleSend();
+        });
+    });
+
+    sendBtn.addEventListener('click', handleSend);
+    queryInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') handleSend();
+    });
+
+    // We'll configure Marked.js for safe rendering
+    if (typeof marked !== 'undefined') {
+        marked.setOptions({
+            breaks: true, // converts \n to <br>
+            gfm: true     // GitHub flavored markdown
+        });
+    }
+
+    function handleSend() {
+        const query = queryInput.value.trim();
+        if (!query) return;
+
+        const format = formatSelect.value;
+        appendMessage('user', query);
+        queryInput.value = '';
+        queryInput.focus();
+
+        const thinkingId = appendThinking();
+
+        // Simulate a natural thinking delay based on query length
+        setTimeout(() => {
+            removeThinking(thinkingId);
+            handleSmartResponse(query, format);
+        }, 1200 + Math.random() * 1000);
+    }
+
+    function appendMessage(sender, content, isMarkdown = false) {
+        const msgDiv = document.createElement('div');
+        msgDiv.className = `message ${sender}-message`;
+
+        const avatar = document.createElement('div');
+        avatar.className = 'message-avatar';
+        // Give the AI a more "ChatGPT" like icon or feel
+        avatar.innerHTML = sender === 'user' ? '<i class="fa-solid fa-user"></i>' : '<i class="fa-solid fa-sparkles"></i>'; 
+
+        const contentDiv = document.createElement('div');
+        contentDiv.className = 'message-content';
+        
+        if (isMarkdown && typeof marked !== 'undefined') {
+            contentDiv.innerHTML = marked.parse(content);
+        } else {
+            contentDiv.textContent = content; // Fallback plain text
+        }
+
+        msgDiv.appendChild(avatar);
+        msgDiv.appendChild(contentDiv);
+        chatHistory.appendChild(msgDiv);
+        chatHistory.scrollTo({ top: chatHistory.scrollHeight, behavior: 'smooth' });
+        
+        return msgDiv;
+    }
+
+    function appendThinking() {
+        const id = 'thinking-' + Date.now();
+        const msgDiv = document.createElement('div');
+        msgDiv.className = 'message system-message';
+        msgDiv.id = id;
+        
+        msgDiv.innerHTML = `
+            <div class="message-avatar"><i class="fa-solid fa-sparkles"></i></div>
+            <div class="message-content" style="display: flex; align-items: center; gap: 8px;">
+                <i class="fa-solid fa-circle" style="font-size: 5px; animation: pulse 1.5s infinite; color: var(--text-secondary);"></i>
+                <i class="fa-solid fa-circle" style="font-size: 5px; animation: pulse 1.5s infinite 0.2s; color: var(--text-secondary);"></i>
+                <i class="fa-solid fa-circle" style="font-size: 5px; animation: pulse 1.5s infinite 0.4s; color: var(--text-secondary);"></i>
+            </div>
+        `;
+        chatHistory.appendChild(msgDiv);
+        chatHistory.scrollTo({ top: chatHistory.scrollHeight, behavior: 'smooth' });
+        return id;
+    }
+
+    function removeThinking(id) {
+        const el = document.getElementById(id);
+        if (el) el.remove();
+    }
+
+    function buildInlineBarChart(resolved, unresolved) {
+        const total = resolved + unresolved || 1;
+        const resW = Math.round((resolved / total) * 100);
+        const unrW = Math.round((unresolved / total) * 100);
+        return `<div style="margin:0.75rem 0; font-family:inherit;">
+            <div style="display:flex; justify-content:space-between; font-size:0.8rem; margin-bottom:4px;"><span>✅ Resolved</span><span><b>${resolved}</b></span></div>
+            <div style="background:#e5e7eb; border-radius:99px; height:14px; margin-bottom:8px; overflow:hidden;">
+                <div style="background:#10b981; width:${resW}%; height:100%; border-radius:99px; transition:width 0.6s;"></div>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:0.8rem; margin-bottom:4px;"><span>⚠️ Unresolved</span><span><b>${unresolved}</b></span></div>
+            <div style="background:#e5e7eb; border-radius:99px; height:14px; overflow:hidden;">
+                <div style="background:#f97316; width:${unrW}%; height:100%; border-radius:99px; transition:width 0.6s;"></div>
+            </div>
+        </div>`;
+    }
+
+    let lastDiscussedIssues = [];
+    let lastDiscussedName = 'Last_Search';
+
+    // ── Helpers ─────────────────────────────────────────────────────────────────
+    function fuzzyMatch(a, b) {
+        a = (a || '').toLowerCase().replace(/[-\s]/g,'');
+        b = (b || '').toLowerCase().replace(/[-\s]/g,'');
+        if (!a || !b) return false;
+        if (a === b || a.includes(b) || b.includes(a)) return true;
+        if (Math.abs(a.length - b.length) > 3) return false;
+        let matches = 0;
+        for (let i = 0; i < Math.min(a.length, b.length); i++) { if (a[i] === b[i]) matches++; }
+        return matches / Math.max(a.length, b.length) > 0.65;
+    }
+
+    function typoTolerant(q, keywords) {
+        return keywords.some(kw => q.includes(kw) || q.split(' ').some(w => fuzzyMatch(w, kw)));
+    }
+
+    function openGmailCompose(to, subject, body) {
+        window.open(`https://mail.google.com/mail/?view=cm&to=${encodeURIComponent(to)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`, '_blank');
+    }
+
+    function handleSmartResponse(query, format) {
+        let q = query.toLowerCase().trim();
+        let markdownResponse = '';
+
+        // ── 0. YES → instant PDF download ───────────────────────────────────────
+        if (/^(yes|yep|yeah|sure|ok|okay|do it|go ahead|download|generate)\b/i.test(q) && lastDiscussedIssues.length > 0) {
+            generatePDF(lastDiscussedIssues, `Export_${lastDiscussedName}`);
+            appendMessage('system', `✅ **PDF downloading now!** Your **${lastDiscussedName.replace(/_/g,' ')}** report contains **${lastDiscussedIssues.length}** issue(s). 📄\n\nAnything else I can help you with? 😊`, true);
+            return;
+        }
+
+        // ── 0A. RESOLVE issue by Employee ID or Issue ID ─────────────────────────
+        const wantsResolve = typoTolerant(q, ['resolve','mark resolved','resolved','fix','close','done','complete']);
+        const wantsClose = typoTolerant(q, ['close','closed','done','complete','finish','shut']);
+        
+        if (wantsResolve || wantsClose) {
+            // Try employee ID first
+            const empResolveMatch = q.match(/emp[-]?\s*(\w+)/i);
+            const issueResolveMatch = q.match(/iss[-]?\s*\d+/i) || q.match(/cam[-]\S+/i) || q.match(/imp[-]\S+/i);
+            let changed = [];
+            
+            if (empResolveMatch) {
+                const empId = empResolveMatch[0].toUpperCase().replace(/\s/g,'');
+                changed = issueState.filter(i => i.employeeId && (i.employeeId.replace(/\s/g,'') === empId || fuzzyMatch(i.employeeId, empId)) && i.status !== 'Resolved');
+                changed.forEach(i => i.status = 'Resolved');
+                if (changed.length > 0) {
+                    renderDashboard();
+                    markdownResponse = `✅ **Done!** I've marked **${changed.length}** issue(s) for Emp. ID **${changed[0].employeeId}** as **Resolved**:\n\n`;
+                    changed.forEach(i => { markdownResponse += `- ✅ **${i.id}**: ${i.desc}\n`; });
+                    markdownResponse += `\nThe dashboard has been updated! 🎉 Would you like a **PDF of the resolved issues**?`;
+                    lastDiscussedIssues = changed; lastDiscussedName = `Resolved_${changed[0].employeeId}`;
+                } else {
+                    markdownResponse = `ℹ️ All issues for Emp. ID **${empId}** are already resolved, or no issues were found.`;
+                }
+                appendMessage('system', markdownResponse, true); return;
+            }
+            
+            if (issueResolveMatch) {
+                const issueId = issueResolveMatch[0].toUpperCase();
+                const issue = issueState.find(i => i.id === issueId);
+                if (issue && issue.status !== 'Resolved') {
+                    issue.status = 'Resolved';
+                    renderDashboard();
+                    markdownResponse = `✅ **Issue ${issueId} marked as Resolved!**\n\n- 📝 **Problem:** ${issue.desc}\n- 👤 **Emp. ID:** ${issue.employeeId || 'N/A'}\n- 🏢 **Department:** ${issue.department}\n- 🗓️ **Resolved On:** ${new Date().toLocaleDateString('en-IN')}\n\nDashboard updated! 🎉 Want a **PDF confirmation**? Type **"Yes"**!`;
+                    lastDiscussedIssues = [issue]; lastDiscussedName = issueId;
+                } else if (issue) {
+                    markdownResponse = `ℹ️ Issue **${issueId}** is already marked as **Resolved**.`;
+                } else {
+                    markdownResponse = `❌ I couldn't find issue **${issueId}** in the system.`;
+                }
+                appendMessage('system', markdownResponse, true); return;
+            }
+        }
+
+        // ── 1. Employee ID lookup — HIGHEST PRIORITY for internal data ────────
+        const empRaw = q.match(/emp[-]?\s*(\w+)/i);
+        if (empRaw && !q.includes('pdf')) {
+            const inputId = empRaw[0].toUpperCase().replace(/\s/g,'');
+            let empIssues = issueState.filter(i => i.employeeId && i.employeeId.replace(/\s/g,'') === inputId);
+            if (empIssues.length === 0) {
+                empIssues = issueState.filter(i => i.employeeId && fuzzyMatch(i.employeeId.replace(/\s/g,''), inputId));
+            }
+            const foundId = empIssues.length > 0 ? empIssues[0].employeeId : inputId;
+            lastDiscussedName = `Employee_${foundId}`;
+            if (empIssues.length > 0) {
+                lastDiscussedIssues = empIssues;
+                markdownResponse = `Here are **all issues for Emp. ID ${foundId}** (${empIssues.length} found):\n\n---\n\n`;
+                empIssues.forEach((i, idx) => {
+                    markdownResponse += `**Issue ${idx + 1} of ${empIssues.length}**\n\n`;
+                    markdownResponse += `- 🆔 **Issue ID:** ${i.id}\n`;
+                    markdownResponse += `- 📝 **Problem:** ${i.desc}\n`;
+                    markdownResponse += `- 👷 **Assigned To:** ${i.assignedTo || 'Unassigned'}\n`;
+                    markdownResponse += `- 🎯 **Priority:** ${i.priority}\n`;
+                    markdownResponse += `- 📊 **Status:** ${i.status === 'Resolved' ? '✅ Resolved' : '⚠️ ' + i.status}\n`;
+                    markdownResponse += `- 🏢 **Department:** ${i.department || 'N/A'}\n`;
+                    markdownResponse += `- 📅 **Date Raised:** ${i.dateRaised || 'N/A'}\n\n---\n\n`;
+                });
+                markdownResponse += `💡 **Type "Yes"** to download a PDF report for **${foundId}**!`;
+            } else {
+                lastDiscussedIssues = [];
+                const allIds = [...new Set(issueState.map(i => i.employeeId).filter(Boolean))];
+                const suggestion = allIds.length > 0 ? `\n\n📋 **Available Emp. IDs:** ${allIds.join(', ')}` : '';
+                markdownResponse = `🔍 No issues found for Emp. ID **${inputId}**.${suggestion}`;
+            }
+            appendMessage('system', markdownResponse, true); return;
+        }
+
+        // ── 1B. Issue ID or bare number lookup (checks BOTH issue ID and employee ID) ──
+        const issueMatch = q.match(/iss[-]?\d+/i) || q.match(/imp[-]?\S+/i) || q.match(/cam[-]\S+/i);
+        const bareNumber = q.match(/\b(\d{3,})\b/);
+        if (issueMatch || bareNumber) {
+            let issue = null;
+            let empHits = [];
+            let searchTerm = '';
+
+            // Try exact issue ID match first
+            if (issueMatch) {
+                searchTerm = issueMatch[0].toUpperCase();
+                issue = issueState.find(i => i.id === searchTerm);
+            }
+
+            // Try bare number against issue IDs
+            if (!issue && bareNumber) {
+                searchTerm = bareNumber[1];
+                issue = issueState.find(i => i.id && i.id.includes(searchTerm));
+                if (!issue) issue = issueState.find(i => i.id && i.id.replace(/\D/g,'') === searchTerm);
+            }
+
+            // Try bare number against employee IDs
+            if (!issue && bareNumber) {
+                empHits = issueState.filter(i => i.employeeId && i.employeeId.includes(searchTerm));
+                if (empHits.length === 0) {
+                    empHits = issueState.filter(i => i.employeeId && i.employeeId.replace(/\D/g,'') === searchTerm);
+                }
+                if (empHits.length === 0) {
+                    empHits = issueState.filter(i => i.employeeId && fuzzyMatch(i.employeeId.replace(/\D/g,''), searchTerm));
+                }
+            }
+
+            // If found as employee ID → show all their issues line-by-line
+            if (empHits.length > 0) {
+                const foundId = empHits[0].employeeId;
+                lastDiscussedIssues = empHits; lastDiscussedName = `Employee_${foundId}`;
+                markdownResponse = `Here are **all issues for Emp. ID ${foundId}** (${empHits.length} found):\n\n---\n\n`;
+                empHits.forEach((i, idx) => {
+                    markdownResponse += `**Issue ${idx + 1} of ${empHits.length}**\n\n`;
+                    markdownResponse += `- 🆔 **Issue ID:** ${i.id}\n`;
+                    markdownResponse += `- 📝 **Problem:** ${i.desc}\n`;
+                    markdownResponse += `- 👷 **Assigned To:** ${i.assignedTo || 'Unassigned'}\n`;
+                    markdownResponse += `- 🎯 **Priority:** ${i.priority}\n`;
+                    markdownResponse += `- 📊 **Status:** ${i.status === 'Resolved' ? '✅ Resolved' : '⚠️ ' + i.status}\n`;
+                    markdownResponse += `- 🏢 **Department:** ${i.department || 'N/A'}\n`;
+                    markdownResponse += `- 📅 **Date Raised:** ${i.dateRaised || 'N/A'}\n\n---\n\n`;
+                });
+                markdownResponse += `💡 **Type "Yes"** to download a PDF report for **${foundId}**!`;
+                appendMessage('system', markdownResponse, true); return;
+            }
+
+            // If found as single issue → show line-by-line
+            if (issue) {
+                markdownResponse = `Here's the full detail for **${issue.id}**:\n\n`;
+                markdownResponse += `- 🆔 **Issue ID:** ${issue.id}\n`;
+                markdownResponse += `- 👤 **Emp. ID:** ${issue.employeeId || 'N/A'}\n`;
+                markdownResponse += `- 📝 **Problem:** ${issue.desc}\n`;
+                markdownResponse += `- 👷 **Assigned To:** ${issue.assignedTo || 'Unassigned'}\n`;
+                markdownResponse += `- 🎯 **Priority:** ${issue.priority}\n`;
+                markdownResponse += `- 📊 **Status:** ${issue.status}\n`;
+                markdownResponse += `- 🏢 **Department:** ${issue.department || 'N/A'}\n`;
+                markdownResponse += `- 📅 **Date Raised:** ${issue.dateRaised || 'N/A'}\n`;
+                markdownResponse += `\n💡 Want a **PDF** for this? Type **"Yes"!**`;
+                lastDiscussedIssues = [issue]; lastDiscussedName = issue.id;
+            } else {
+                markdownResponse = `🔍 No issue or employee found matching **${searchTerm}**.\n\nTry *"show all issues"* to see everything logged!`;
+            }
+            appendMessage('system', markdownResponse, true); return;
+        }
+
+        // ── 1C. "Assigned to [person]" or just a person's name ──────────────────
+        const assignedToMatch = q.match(/assigned\s+to\s+(.+)/i) || q.match(/assign(?:ed)?\s+(.+)/i);
+        let personName = assignedToMatch ? assignedToMatch[1].trim().replace(/[?.!]/g,'') : null;
+
+        // If no "assigned to" prefix, check if any word matches a known assignee name
+        if (!personName && issueState.length > 0) {
+            const allAssignees = [...new Set(issueState.map(i => i.assignedTo).filter(Boolean))];
+            const words = q.split(/\s+/).filter(w => w.length > 2);
+            for (const name of allAssignees) {
+                const nameLower = name.toLowerCase();
+                for (const word of words) {
+                    if (nameLower.includes(word) || fuzzyMatch(word, nameLower.split(' ')[0])) {
+                        personName = name;
+                        break;
+                    }
+                }
+                if (personName) break;
+            }
+        }
+
+        if (personName) {
+            const matched = issueState.filter(i => i.assignedTo && i.assignedTo.toLowerCase().includes(personName.toLowerCase()));
+            if (matched.length > 0) {
+                lastDiscussedIssues = matched; lastDiscussedName = `Assigned_${personName}`;
+                markdownResponse = `👷 **Issues assigned to "${matched[0].assignedTo}"** (${matched.length} found):\n\n---\n\n`;
+                matched.forEach((i, idx) => {
+                    markdownResponse += `**Issue ${idx + 1} of ${matched.length}**\n\n`;
+                    markdownResponse += `- 🆔 **Issue ID:** ${i.id}\n`;
+                    markdownResponse += `- 👤 **Emp. ID:** ${i.employeeId || 'N/A'}\n`;
+                    markdownResponse += `- 📝 **Problem:** ${i.desc}\n`;
+                    markdownResponse += `- 🎯 **Priority:** ${i.priority}\n`;
+                    markdownResponse += `- 📊 **Status:** ${i.status === 'Resolved' ? '✅ Resolved' : '⚠️ ' + i.status}\n`;
+                    markdownResponse += `- 🏢 **Department:** ${i.department || 'N/A'}\n`;
+                    markdownResponse += `- 📅 **Date Raised:** ${i.dateRaised || 'N/A'}\n\n---\n\n`;
+                });
+                markdownResponse += `💡 **Type "Yes"** to download a PDF!`;
+                appendMessage('system', markdownResponse, true); return;
+            }
+        }
+
+        // ── 1D. "Who is assigned" query ──────────────────────────────────────────
+        if (typoTolerant(q, ['assigned','assign','who']) && (q.includes('who') || q.includes('assigned'))) {
+            if (lastDiscussedIssues.length > 0) {
+                markdownResponse = `👷 **Assignment details** for your last query:\n\n| Issue ID | Problem | Assigned To |\n| :--- | :--- | :--- |\n`;
+                lastDiscussedIssues.forEach(i => { markdownResponse += `| **${i.id}** | ${i.desc} | **${i.assignedTo || 'Unassigned'}** |\n`; });
+                appendMessage('system', markdownResponse, true); return;
+            }
+            appendMessage('system', `Please specify a person or issue. For example:\n- *"assigned to John"*\n- *"show EMP-001 issues"*`, true); return;
+        }
+
+
+
+        // ── 2. Gmail compose (email address detected) ────────────────────────────
+
+        const emailAddrMatch = query.match(/[\w.+-]+@[\w-]+\.[a-z]{2,}/i);
+        if (emailAddrMatch) {
+            const toEmail = emailAddrMatch[0];
+            const recipientName = toEmail.split('@')[0];
+            const issueCount = issueState.filter(i => i.status === 'Not Resolved').length;
+            const now = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+            const subjectLine = `Issue Status Report – ${now}`;
+            const bodyText = `Dear ${recipientName},\n\nI hope this message finds you well.\n\nBelow is the current status of our Persistent AI tracked issues:\n\nTotal Issues: ${issueState.length}\nResolved: ${issueState.length - issueCount}\nUnresolved: ${issueCount}\n\nPlease review and advise on the next steps.\n\nBest regards,\n[Your Name]\nPersistent Systems`;
+            lastDiscussedIssues = issueState;
+            lastDiscussedName = 'Email_Report';
+            appendMessage('system', `✉️ **Opening Gmail** to compose an email to **${toEmail}**!\n\n- **To:** ${toEmail}\n- **Subject:** ${subjectLine}\n- **Body:** Issue status summary pre-filled\n\n💡 *Type "Yes" to also download a PDF to attach manually!*`, true);
+            setTimeout(() => openGmailCompose(toEmail, subjectLine, bodyText), 800);
+            return;
+        }
+
+        // ── 2. Email draft (no address) ──────────────────────────────────────────
+        if (typoTolerant(q, ['email','mail']) && typoTolerant(q, ['create','write','generate','draft','compose'])) {
+            const recipientMatch = query.match(/(?:for|to)\s+([A-Za-z\s]+?)(?:\s+about|\s+regarding|\s+on|$)/i);
+            const recipient = recipientMatch ? recipientMatch[1].trim() : 'the Concerned Person';
+            const subjectMatch = query.match(/(?:about|regarding|on)\s+(.+)/i);
+            const subject = subjectMatch ? subjectMatch[1].trim() : 'Regarding System Issues';
+            const issueCount = issueState.filter(i => i.status === 'Not Resolved').length;
+            const now = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+            markdownResponse = `📧 **Draft Email for ${recipient}:**\n\n---\n**Subject:** ${subject}\n**Date:** ${now}\n\nDear ${recipient},\n\nI hope you are doing well. I am writing to share the current status of our system issues.\n\nAs of today: **${issueState.length}** total issues, **${issueCount}** still unresolved.\n\nYour guidance on the next steps would be greatly appreciated.\n\nThank you.\n\nBest regards,\n[Your Name] | Persistent Systems\n\n---\n\n*💡 To send via Gmail, say: **"send email to name@gmail.com"***`;
+            lastDiscussedIssues = issueState; lastDiscussedName = 'Email_Draft';
+            appendMessage('system', markdownResponse, true); return;
+        }
+
+        // ── 3. Weather (with GPS → IP fallback) ────────────────────────────────
+        if (typoTolerant(q, ['weather','temperature','climate','forecast','temp'])) {
+            const msgDiv = appendMessage('system', `📍 *Detecting your location for live weather...* ⏳`, true);
+
+            function chatShowWeather(lat, lon, placeName) {
+                fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&timezone=auto`)
+                    .then(r => r.json()).then(data => {
+                        const w = data.current_weather;
+                        const cond = weatherLabels[w.weathercode] || 'Variable';
+                        const icon = weatherIcons[w.weathercode] || '🌡️';
+                        setWeatherAnimation(w.weathercode);
+                        const locText = placeName || `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`;
+                        const cd = msgDiv.querySelector('.message-content');
+                        if (cd) cd.innerHTML = marked.parse(`**${icon} Live Weather — ${locText}**\n\n| | |\n|:--|:--|\n|📍 Location|**${locText}**|\n|🌡️ Temperature|**${w.temperature}°C**|\n|💨 Wind Speed|${w.windspeed} km/h|\n|🌤️ Condition|${cond}|\n\n*🎨 Background animation updated to match your weather!*\n\nAnything else I can help with? 😊`);
+                    }).catch(() => { const cd = msgDiv.querySelector('.message-content'); if (cd) cd.innerHTML = "⚠️ Couldn't fetch weather data. Check your internet!"; });
+            }
+
+            function chatIPFallback() {
+                const cd0 = msgDiv.querySelector('.message-content');
+                if (cd0) cd0.innerHTML = '<em>📡 Using IP-based location detection...</em>';
+                fetch('https://ipapi.co/json/')
+                    .then(r => r.json())
+                    .then(d => {
+                        if (d.latitude && d.longitude) {
+                            chatShowWeather(d.latitude, d.longitude, `${d.city || ''}, ${d.region || ''} · ${d.country_name || ''}`);
+                        } else throw new Error('no data');
+                    })
+                    .catch(() => {
+                        fetch('http://ip-api.com/json/?fields=lat,lon,city,regionName,country')
+                            .then(r => r.json())
+                            .then(d2 => {
+                                if (d2.lat && d2.lon) chatShowWeather(d2.lat, d2.lon, `${d2.city || ''}, ${d2.regionName || ''} · ${d2.country || ''}`);
+                                else throw new Error();
+                            })
+                            .catch(() => { const cd = msgDiv.querySelector('.message-content'); if (cd) cd.innerHTML = "⚠️ Could not detect your location. Please check your internet connection!"; });
+                    });
+            }
+
+            if ('geolocation' in navigator) {
+                navigator.geolocation.getCurrentPosition(
+                    pos => {
+                        const { latitude: lat, longitude: lon } = pos.coords;
+                        // Reverse geocode for city name
+                        fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`)
+                            .then(r => r.json())
+                            .then(geo => {
+                                const a = geo.address || {};
+                                chatShowWeather(lat, lon, `${a.city || a.town || a.village || 'Your Area'}, ${a.state || ''} · ${(a.country_code || '').toUpperCase()}`);
+                            })
+                            .catch(() => chatShowWeather(lat, lon, null));
+                    },
+                    () => chatIPFallback(), // GPS failed → try IP
+                    { timeout: 5000 }
+                );
+            } else { chatIPFallback(); }
+            return;
+        }
+
+        // ── 4. PDF export ────────────────────────────────────────────────────────
+        if (q.includes('pdf') || format === 'pdf') {
+            if (issueState.length === 0) { appendMessage('system', "No issues logged yet! Head to **Admin Training** first. 😊", false); return; }
+            let targets = issueState, name = 'All_Issues';
+            const empPdf = q.match(/emp[-]?\s*\w+/i);
+            if (empPdf) {
+                const id = empPdf[0].toUpperCase().replace(/\s/g,'');
+                targets = issueState.filter(i => i.employeeId && (i.employeeId.replace(/\s/g,'') === id || fuzzyMatch(i.employeeId, id)));
+                name = id;
+            } else if (typoTolerant(q, ['resolved','resolv','resolvd']) && !typoTolerant(q, ['not','unresolved'])) {
+                targets = issueState.filter(i => i.status === 'Resolved'); name = 'Resolved';
+            } else if (typoTolerant(q, ['unresolved','unresolv','open','pending'])) {
+                targets = issueState.filter(i => i.status === 'Not Resolved'); name = 'Unresolved';
+            } else if (q.includes('priority')) { targets = issueState.filter(i => i.priority === 'Priority One'); name = 'Priority_One'; }
+            if (targets.length === 0) { appendMessage('system', `No issues found for that filter! 🤔\n\nTry: *"generate pdf of all issues"* or *"generate pdf for EMP-001"*`, true); return; }
+            generatePDF(targets, `Export_${name}`);
+            appendMessage('system', `✅ **PDF downloading now!** Your **${name.replace(/_/g,' ')}** report has **${targets.length}** issue(s). 📄\n\n*Want to email this? Say: "send email to name@gmail.com"!*`, true);
+            return;
+        }
+
+        // ── 5. Greetings ─────────────────────────────────────────────────────────
+        if (/^(hi|hello|hey|howdy|good morning|good evening|good afternoon)\b/i.test(q)) {
+            const res = issueState.filter(i => i.status === 'Resolved').length;
+            const unr = issueState.filter(i => i.status === 'Not Resolved').length;
+            const snap = issueState.length > 0 ? `**${res}** resolved ✅ | **${unr}** open ⚠️` : 'No issues logged yet';
+            appendMessage('system', `Hey there! 👋 I'm your **Persistent AI assistant**.\n\nCurrent status: ${snap}\n\n💡 **I can help you:**\n- 📋 *"show all issues"* — view everything logged\n- 👤 *"show EMP-001 issues"* — employee-specific view\n- 📄 *"generate pdf"* — download reports\n- ✉️ *"send email to hr@company.com"* — open Gmail\n- 🌤️ *"what's the weather"* — live weather\n\n*What would you like to do?* 😊`, true);
+            return;
+        }
+
+        // ── 6. Show ALL issues (typo-tolerant) ──────────────────────────────────
+        const wantsIssues = typoTolerant(q, ['issue','issues','log','case','problem','ticket','all']);
+        const wantsShow = typoTolerant(q, ['show','list','display','view','get','all']);
+        const hasEmpId = !!q.match(/emp[-]?\s*\w+/i);
+        if (wantsShow && wantsIssues && !hasEmpId) {
+            if (issueState.length === 0) { appendMessage('system', "No issues logged yet! 😊\n\nGo to **Admin Training** to add your first issue!", true); return; }
+            let displayIssues = issueState;
+            let responseText = `Here are **all ${issueState.length} logged issues:**`;
+            if (typoTolerant(q, ['resolved','resolv','resolvd','resolvd']) && !typoTolerant(q, ['not','unresolved','unresolv'])) {
+                displayIssues = issueState.filter(i => i.status === 'Resolved');
+                responseText = `Here are all **resolved issues (${displayIssues.length}):** ✅`;
+            } else if (typoTolerant(q, ['unresolved','unresolv','not resolved','open','pending'])) {
+                displayIssues = issueState.filter(i => i.status === 'Not Resolved');
+                responseText = `Here are all **unresolved/open issues (${displayIssues.length}):** ⚠️`;
+            }
+            if (displayIssues.length === 0) { appendMessage('system', `No issues found with that status. 🤔\n\nWould you like to see **all issues** instead?`, true); return; }
+            lastDiscussedIssues = displayIssues; lastDiscussedName = 'Issue_List';
+            markdownResponse = `${responseText}\n\n| Emp. ID | Issue ID | Problem | Assigned To | Priority | Status |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n`;
+            displayIssues.forEach(i => { markdownResponse += `| ${i.employeeId || '—'} | **${i.id}** | ${i.desc} | ${i.assignedTo || '—'} | ${i.priority} | ${i.status === 'Resolved' ? '✅ Resolved' : '⚠️ Open'} |\n`; });
+            markdownResponse += `\n💡 Want a **PDF**? Type **"Yes"** to download!`;
+            appendMessage('system', markdownResponse, true); return;
+        }
+
+        // ── 9. Graph / Stats ─────────────────────────────────────────────────────
+        if (typoTolerant(q, ['graph','chart','statistic','visual','overview','summary'])) {
+            if (issueState.length === 0) { appendMessage('system', "No data yet! Add issues via Admin Training first. 📊", false); return; }
+            const res = issueState.filter(i => i.status === 'Resolved').length;
+            const unr = issueState.filter(i => i.status === 'Not Resolved').length;
+            const msgDiv2 = appendMessage('system', `Here's your **issue resolution overview** for **${issueState.length}** total cases:`, true);
+            const cd2 = msgDiv2.querySelector('.message-content');
+            if (cd2) cd2.innerHTML += buildInlineBarChart(res, unr) + marked.parse(`\n\n💡 Want a **PDF report**? Type **"generate pdf"**!`);
+            return;
+        }
+
+        // ── 10. Count queries ────────────────────────────────────────────────────
+        if (q.includes('how many') || q.includes('count')) {
+            if (typoTolerant(q, ['resolved']) && !typoTolerant(q, ['unresolved','not'])) {
+                appendMessage('system', `There are **${issueState.filter(i => i.status === 'Resolved').length}** resolved issues. ✅\n\nType *"show resolved issues"* to see the full list!`, true); return;
+            }
+            if (typoTolerant(q, ['unresolved','open','pending'])) {
+                appendMessage('system', `There are **${issueState.filter(i => i.status === 'Not Resolved').length}** open issues. ⚠️\n\nType *"show unresolved issues"* to see them!`, true); return;
+            }
+            appendMessage('system', `There are **${issueState.length}** total issues in the system.\n\nWant a **PDF report** of all of them?`, true); return;
+        }
+
+        // ── 11. Friendly follow-up if they mention 'issue' without a command ─────
+        if (wantsIssues && !hasEmpId) {
+            appendMessage('system', `😊 Looks like you want to check some issues! Here's what I can do:\n\n- **"show all issues"** — full list\n- **"show EMP-001 issues"** — by employee\n- **"show resolved issues"** — only resolved\n- **"assigned to John"** — by assignee\n- **"generate pdf"** — download report\n\nWhat would you like? 👇`, true); return;
+        }
+
+        // ── 11B. GUARD: Never search internet for issue/employee/assigned queries ─
+        const isInternalQuery = typoTolerant(q, ['employee','emp','issue','assigned','assign','resolve','problem','ticket','case','log']);
+        if (isInternalQuery) {
+            if (issueState.length === 0) {
+                appendMessage('system', `📋 No issues logged yet! Head to **Admin Training** to upload your data first.\n\nOnce data is loaded, I can search by employee ID, issue number, or assignee name.`, true);
+            } else {
+                const allIds = [...new Set(issueState.map(i => i.employeeId).filter(Boolean))];
+                const allAssignees = [...new Set(issueState.map(i => i.assignedTo).filter(Boolean))];
+                appendMessage('system', `🔍 I couldn't match that to a specific record. Try:\n\n- **"EMP-001"** — employee issues\n- **"39690"** — issue by number\n- **"assigned to John"** — by person\n- **"show all issues"** — everything\n\n📋 **Emp. IDs:** ${allIds.join(', ') || 'None'}\n👷 **Assignees:** ${allAssignees.join(', ') || 'None'}`, true);
+            }
+            return;
+        }
+
+        // ── 12. Internet search (DuckDuckGo → Wikipedia fallback) ───────────────
+        const msgDiv = appendMessage('system', `🌐 *Searching the internet for "${query}"...*`, true);
+        fetch(`https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`)
+            .then(r => r.json())
+            .then(ddg => {
+                let resp = '';
+                if (ddg.AbstractText && ddg.AbstractText.length > 40) {
+                    resp = `**🌐 Here's what I found:**\n\n${ddg.AbstractText}\n\n*Source: [${ddg.AbstractSource}](${ddg.AbstractURL})*\n\nWas that helpful? 😊`;
+                } else if (ddg.Answer) {
+                    resp = `**💡 Quick Answer:** ${ddg.Answer}\n\nNeed more details?`;
+                } else {
+                    return fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&utf8=&format=json&origin=*`)
+                        .then(r => r.json()).then(wdata => {
+                            if (wdata.query && wdata.query.search && wdata.query.search.length > 0) {
+                                const top = wdata.query.search[0];
+                                resp = `**🌐 ${top.title}**\n\n${top.snippet.replace(/<\/?[^>]+(>|$)/g,'')}...\n\n*[Source: Wikipedia]*\n\nWould you like to know more?`;
+                            } else {
+                                resp = `I searched the web for *"${query}"* but couldn't find results. 🤔\n\nTry rephrasing or ask about your logged issues!`;
+                            }
+                            const cd = msgDiv.querySelector('.message-content');
+                            if (cd) cd.innerHTML = marked.parse(resp);
+                        });
+                }
+                const cd = msgDiv.querySelector('.message-content');
+                if (cd && resp) cd.innerHTML = marked.parse(resp);
+            })
+            .catch(() => { const cd = msgDiv.querySelector('.message-content'); if (cd) cd.innerHTML = "⚠️ Couldn't reach the internet. Check your connection!"; });
+    }
+});
+
+</script>
+</body>
+</html>

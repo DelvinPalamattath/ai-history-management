@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Persistent | AI History Management</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <!-- html2pdf for client-side PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- Marked.js for Markdown parsing -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- SheetJS for Excel/CSV parsing -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Weather Particle Canvas -->
+    <canvas id="weatherCanvas" style="position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;opacity:0.35;"></canvas>
+    <div class="background-animation">
+        <div class="glow-orb orb-1"></div>
+        <div class="glow-orb orb-2"></div>
+        <div class="glow-orb orb-3"></div>
+    </div>
+
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo-container" style="flex-direction:column; align-items:center; padding: 1.25rem 1rem 0.75rem;">
+                <!-- Persistent Official Logo Image -->
+                <img src="persistent_logo.png" alt="Persistent Systems Logo"
+                     style="width:72px; height:72px; object-fit:contain; border-radius:12px; background:white; padding:4px; box-shadow:0 2px 8px rgba(249,115,22,0.2);">
+                <div class="logo-text" style="text-align:center; margin-top:6px;">
+                    <span style="font-size:0.7rem; color:var(--text-secondary); font-weight:500;">Employee Data Org</span>
+                </div>
+            </div>
+            
+            <nav class="nav-menu">
+                <button class="nav-item active" data-tab="dashboard">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    Dashboard
+                </button>
+                <button class="nav-item" data-tab="query">
+                    <i class="fa-solid fa-message"></i>
+                    AI Query
+                </button>
+                <button class="nav-item" data-tab="admin">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    Admin Training
+                </button>
+            </nav>
+
+            <div class="system-status">
+                <div class="status-indicator"></div>
+                <span>System Online - Secure</span>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="top-header">
+                <h2>AI History Management System</h2>
+                <div class="user-profile">
+                    <img src="https://ui-avatars.com/api/?name=Admin+User&background=6366f1&color=fff" alt="Profile">
+                </div>
+            </header>
+
+            <!-- Dashboard View -->
+            <section id="dashboard" class="view-section active">
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <div class="metric-header">
+                            <h3>Total Active Cases</h3>
+                            <i class="fa-solid fa-briefcase metric-icon" style="color: var(--accent-primary);"></i>
+                        </div>
+                        <div class="metric-value" id="totalCasesCount">0</div>
+                        <div class="metric-trend neutral">All Tracked</div>
+                    </div>
+                    
+                    <div class="metric-card">
+                        <div class="metric-header">
+                            <h3>Solved Cases</h3>
+                            <i class="fa-solid fa-check-circle metric-icon success"></i>
+                        </div>
+                        <div class="metric-value" id="solvedCasesCount">0</div>
+                        <div class="metric-trend success">Resolved</div>
+                    </div>
+
+                    <div class="metric-card">
+                        <div class="metric-header">
+                            <h3>Unsolved Cases</h3>
+                            <i class="fa-solid fa-circle-exclamation metric-icon warning"></i>
+                        </div>
+                        <div class="metric-value" id="unsolvedCasesCount">0</div>
+                        <div class="metric-trend warning">Requires Attention</div>
+                    </div>
+                </div>
+
+                <!-- Live Weather + Location Widget -->
+                <div class="content-panel mt-4" id="dashWeatherWidget" style="padding:0; overflow:hidden; border-radius:16px;">
+                    <div id="dashWeatherInner" style="display:flex; align-items:stretch; min-height:110px;">
+                        <!-- Left: Big temp -->
+                        <div id="dwLeft" style="background:linear-gradient(135deg,#f97316,#ea580c); color:white; padding:1.25rem 1.75rem; display:flex; flex-direction:column; justify-content:center; min-width:180px; flex-shrink:0;">
+                            <div id="dwIcon" style="font-size:2.2rem; line-height:1;">⏳</div>
+                            <div id="dwTemp" style="font-size:2rem; font-weight:800; margin:4px 0 2px;">--°C</div>
+                            <div id="dwCond" style="font-size:0.78rem; opacity:0.9; font-weight:500;">Detecting location...</div>
+                        </div>
+                        <!-- Right: Details -->
+                        <div style="flex:1; display:grid; grid-template-columns:1fr 1fr; gap:0; background:rgba(249,115,22,0.04);">
+                            <div style="padding:0.75rem 1rem; border-right:1px solid rgba(249,115,22,0.15); border-bottom:1px solid rgba(249,115,22,0.15);">
+                                <div style="font-size:0.68rem; color:var(--text-secondary); font-weight:600; text-transform:uppercase; letter-spacing:0.05em;">📍 Location</div>
+                                <div id="dwCity" style="font-size:0.9rem; font-weight:700; color:var(--text-primary); margin-top:3px;">—</div>
+                            </div>
+                            <div style="padding:0.75rem 1rem; border-bottom:1px solid rgba(249,115,22,0.15);">
+                                <div style="font-size:0.68rem; color:var(--text-secondary); font-weight:600; text-transform:uppercase; letter-spacing:0.05em;">💨 Wind</div>
+                                <div id="dwWind" style="font-size:0.9rem; font-weight:700; color:var(--text-primary); margin-top:3px;">—</div>
+                            </div>
+                            <div style="padding:0.75rem 1rem; border-right:1px solid rgba(249,115,22,0.15);">
+                                <div style="font-size:0.68rem; color:var(--text-secondary); font-weight:600; text-transform:uppercase; letter-spacing:0.05em;">📅 Date</div>
+                                <div id="dwDate" style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-top:3px;">—</div>
+                            </div>
+                            <div style="padding:0.75rem 1rem;">
+                                <div style="font-size:0.68rem; color:var(--text-secondary); font-weight:600; text-transform:uppercase; letter-spacing:0.05em;">🕐 Updated</div>
+                                <div id="dwTime" style="font-size:0.82rem; font-weight:600; color:var(--text-primary); margin-top:3px;">—</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="content-panel mt-4" id="stockWidget" style="padding:1.25rem;">
+                    <div class="panel-header" style="margin-bottom:0.75rem;">
+                        <div>
+                            <h3 style="font-size:1rem;">📈 Persistent Systems — Live Market Data</h3>
+                            <p class="panel-subtitle" style="margin-top:2px;">NSE: PERSISTENT | Real-time market overview</p>
+                        </div>
+                        <span id="stockLastUpdated" style="font-size:0.75rem;color:var(--text-secondary);">Fetching...</span>
+                    </div>
+                    <div id="stockDataGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0.75rem;">
+                        <div class="stock-card" id="sc-price"><div class="sc-label">Current Price</div><div class="sc-value" id="sv-price">—</div></div>
+                        <div class="stock-card" id="sc-change"><div class="sc-label">Change</div><div class="sc-value" id="sv-change">—</div></div>
+                        <div class="stock-card"><div class="sc-label">Day High</div><div class="sc-value" id="sv-high">—</div></div>
+                        <div class="stock-card"><div class="sc-label">Day Low</div><div class="sc-value" id="sv-low">—</div></div>
+                        <div class="stock-card"><div class="sc-label">Volume</div><div class="sc-value" id="sv-vol">—</div></div>
+                        <div class="stock-card"><div class="sc-label">52W High</div><div class="sc-value" id="sv-52h">—</div></div>
+                        <div class="stock-card"><div class="sc-label">52W Low</div><div class="sc-value" id="sv-52l">—</div></div>
+                        <div class="stock-card"><div class="sc-label">Mkt Cap</div><div class="sc-value" id="sv-mcap">—</div></div>
+                    </div>
+                </div>
+
+                <!-- Active Issues Panel -->
+                <div class="content-panel mt-4">
+                    <div class="panel-header">
+                        <div>
+                            <h3>Tracked Issues</h3>
+                            <p class="panel-subtitle">Click on any issue row to instantly generate and download a detailed PDF report.</p>
+                        </div>
+                        <select id="issueFilterSelect" class="btn btn-secondary btn-sm" style="outline: none;">
+                            <option value="all">All Issues</option>
+                            <option value="priority-one">Priority One</option>
+                            <option value="not-resolved">Not Resolved</option>
+                            <option value="resolved">Resolved</option>
+                        </select>
+                    </div>
+                    <table class="data-table interactive-table">
+                        <thead>
+                            <tr>
+                                <th>Emp. ID</th>
+                                <th>Issue ID</th>
+                                <th>Problem</th>
+                                <th>Priority</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dashboardIssuesBody">
+                            <!-- Rows will be populated dynamically by app.js -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- AI Query View -->
+            <section id="query" class="view-section">
+                <div class="chat-container">
+                    <div class="chat-history" id="chatHistory">
+                        <div class="message system-message">
+                            <div class="message-avatar">
+                                <i class="fa-solid fa-robot"></i>
+                            </div>
+                            <div class="message-content">
+                                <p>Hi there! 👋 Welcome to the Persistent AI History Management portal.</p>
+                                <p>I'm your friendly AI assistant. You can ask me to find any historical data, check on unresolved issues, or pull priority cases. I can even generate PDF reports for you right here in the chat!</p>
+                                <div class="suggested-prompts">
+                                    <button class="prompt-btn">Show me all Priority One issues</button>
+                                    <button class="prompt-btn">What issues are not resolved?</button>
+                                    <button class="prompt-btn">Generate a PDF for case #49102</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="chat-input-area">
+                        <div class="input-wrapper" id="chatInputWrapper">
+                            <!-- Attachment Dropdown/Popup -->
+                            <div class="attachment-popup" id="attachmentPopup" style="display: none; position: absolute; bottom: calc(100% + 10px); left: 0; background: white; border: 1px solid var(--border-color); border-radius: 12px; padding: 0.5rem; box-shadow: 0 4px 15px rgba(0,0,0,0.1); flex-direction: column; gap: 0.25rem; z-index: 10; min-width: 150px;">
+                                <button class="popup-item" id="attachFilesBtn" style="display: flex; align-items: center; gap: 10px; padding: 0.75rem 1rem; border: none; background: transparent; cursor: pointer; border-radius: 8px; width: 100%; text-align: left; color: var(--text-primary); font-family: inherit; transition: background 0.2s;"><i class="fa-solid fa-file" style="color: #3b82f6; width: 20px;"></i> Files</button>
+                                <button class="popup-item" id="attachCameraBtn" style="display: flex; align-items: center; gap: 10px; padding: 0.75rem 1rem; border: none; background: transparent; cursor: pointer; border-radius: 8px; width: 100%; text-align: left; color: var(--text-primary); font-family: inherit; transition: background 0.2s;"><i class="fa-solid fa-camera" style="color: #10b981; width: 20px;"></i> Camera</button>
+                                <button class="popup-item" id="attachDeviceDocBtn" style="display: flex; align-items: center; gap: 10px; padding: 0.75rem 1rem; border: none; background: transparent; cursor: pointer; border-radius: 8px; width: 100%; text-align: left; color: var(--text-primary); font-family: inherit; transition: background 0.2s;"><i class="fa-solid fa-folder-open" style="color: #f59e0b; width: 20px;"></i> Device Doc</button>
+                            </div>
+                            
+                            <button class="chat-action-btn" id="chatUploadCombinedBtn" title="Attach" style="border: none; background: transparent; padding: 0.5rem; font-size: 1.2rem; color: var(--text-secondary); display: flex; align-items: center; justify-content: center; transition: color 0.2s;">
+                                <i class="fa-solid fa-paperclip"></i>
+                            </button>
+                            <input type="file" id="chatFileInput" style="display: none;" accept=".xlsx,.xls,.doc,.docx,.pdf,.png,.jpg,.jpeg" multiple>
+                            <input type="file" id="chatCameraInput" style="display: none;" accept="image/*" capture="environment">
+
+                            <input type="text" id="queryInput" placeholder="Chat with me...">
+                            
+                            <!-- Mic Button -->
+                            <button class="chat-action-btn" id="audioRecordBtn" title="Record Audio" style="border: none; background: transparent; padding: 0.5rem; font-size: 1.2rem; color: var(--text-secondary); display: flex; align-items: center; justify-content: center; transition: color 0.2s;">
+                                <i class="fa-solid fa-microphone"></i>
+                            </button>
+
+                            <button id="sendBtn" class="btn btn-primary" style="padding: 0; width: 36px; height: 36px; border-radius: 50%; display: flex; justify-content: center; align-items: center;">
+                                <i class="fa-solid fa-arrow-up"></i>
+                            </button>
+                        </div>
+                        <div class="format-options">
+                            <span>Format Preference:</span>
+                            <select id="formatSelect" class="format-select">
+                                <option value="auto">Auto-detect</option>
+                                <option value="json">JSON code</option>
+                                <option value="csv">CSV format</option>
+                                <option value="pdf">Force PDF Download</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Admin Training View -->
+            <section id="admin" class="view-section">
+                
+                <!-- Password Gate -->
+                <div id="adminAuthContainer" class="admin-auth-panel">
+                    <i class="fa-solid fa-lock auth-icon"></i>
+                    <h3>Admin Authentication</h3>
+                    <p>Please enter the admin password to access data training modules.</p>
+                    <div class="input-group">
+                        <input type="password" id="adminPassword" placeholder="Enter password (hint: admin123)">
+                        <button id="loginBtn" class="btn btn-primary">Login</button>
+                    </div>
+                    <p id="authError" class="error-text"></p>
+                </div>
+
+                <!-- Training Dashboard (Hidden by default) -->
+                <div id="adminDashboardContainer" class="admin-dashboard-panel" style="display: none;">
+                    <div class="panel-header mb-4">
+                        <div>
+                            <h3>AI Data Training Studio</h3>
+                            <p class="panel-subtitle">Manually log issues or upload documents to train the AI model.</p>
+                        </div>
+                        <button id="logoutBtn" class="btn btn-secondary btn-sm"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+                    </div>
+
+                    <!-- Manual Issue Entry Form -->
+                    <div class="content-panel" style="margin-top: 0; margin-bottom: 1.5rem;">
+                        <h4 style="margin-bottom: 1.25rem; font-size: 1rem; color: var(--text-secondary);">➕ Log New Issue</h4>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                            <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                                <label style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 600;">Employee ID *</label>
+                                <input type="text" id="adminEmployeeId" placeholder="e.g. EMP-001" style="background: #fff; border: 1px solid var(--border-color); border-radius: 8px; padding: 0.65rem 1rem; font-family: inherit; color: var(--text-primary); outline: none; transition: border 0.2s;" onfocus="this.style.borderColor='var(--accent-primary)'" onblur="this.style.borderColor='var(--border-color)'">
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                                <label style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 600;">Issue ID *</label>
+                                <input type="text" id="adminIssueId" placeholder="e.g. ISS-105" style="background: #fff; border: 1px solid var(--border-color); border-radius: 8px; padding: 0.65rem 1rem; font-family: inherit; color: var(--text-primary); outline: none; transition: border 0.2s;" onfocus="this.style.borderColor='var(--accent-primary)'" onblur="this.style.borderColor='var(--border-color)'">
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                                <label style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 600;">Assigned To *</label>
+                                <input type="text" id="adminAssignedTo" placeholder="e.g. John Smith" style="background: #fff; border: 1px solid var(--border-color); border-radius: 8px; padding: 0.65rem 1rem; font-family: inherit; color: var(--text-primary); outline: none; transition: border 0.2s;" onfocus="this.style.borderColor='var(--accent-primary)'" onblur="this.style.borderColor='var(--border-color)'">
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                                <label style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 600;">Department</label>
+                                <input type="text" id="adminDepartment" placeholder="e.g. HR Systems" style="background: #fff; border: 1px solid var(--border-color); border-radius: 8px; padding: 0.65rem 1rem; font-family: inherit; color: var(--text-primary); outline: none; transition: border 0.2s;" onfocus="this.style.borderColor='var(--accent-primary)'" onblur="this.style.borderColor='var(--border-color)'">
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 0.4rem; grid-column: span 2;">
+                                <label style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 600;">Problem *</label>
+                                <input type="text" id="adminIssueDesc" placeholder="Describe the problem faced by the employee..." style="background: #fff; border: 1px solid var(--border-color); border-radius: 8px; padding: 0.65rem 1rem; font-family: inherit; color: var(--text-primary); outline: none; transition: border 0.2s;" onfocus="this.style.borderColor='var(--accent-primary)'" onblur="this.style.borderColor='var(--border-color)'">
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                                <label style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 600;">Priority</label>
+                                <select id="adminPriority" style="background: #fff; border: 1px solid var(--border-color); border-radius: 8px; padding: 0.65rem 1rem; font-family: inherit; color: var(--text-primary); outline: none;">
+                                    <option value="Priority One">Priority One</option>
+                                    <option value="Low Priority">Low Priority</option>
+                                </select>
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                                <label style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 600;">Status</label>
+                                <select id="adminStatus" style="background: #fff; border: 1px solid var(--border-color); border-radius: 8px; padding: 0.65rem 1rem; font-family: inherit; color: var(--text-primary); outline: none;">
+                                    <option value="Not Resolved">Not Resolved</option>
+                                    <option value="Resolved">Resolved</option>
+                                </select>
+                            </div>
+                        </div>
+                        <p id="adminFormError" style="color: var(--danger); font-size: 0.85rem; margin-top: 0.75rem; display: none;"></p>
+                        <button id="adminAddIssueBtn" class="btn btn-primary" style="margin-top: 1.25rem; width: 100%; font-size: 1rem; padding: 0.8rem;">
+                            <i class="fa-solid fa-plus"></i> Add Issue to System
+                        </button>
+                    </div>
+
+                    <!-- File Upload Zones -->
+                    <div class="upload-grid">
+                        <div class="upload-zone" id="docUploadZone">
+                            <i class="fa-solid fa-file-word upload-icon"></i>
+                            <h4>Upload Documents</h4>
+                            <p>Drag &amp; drop PDF, Word, or Text files here</p>
+                            <button class="btn btn-secondary mt-2">Browse Files</button>
+                            <input type="file" hidden accept=".pdf,.doc,.docx,.txt">
+                        </div>
+
+                        <div class="upload-zone" id="excelUploadZone">
+                            <i class="fa-solid fa-file-excel upload-icon excel-icon"></i>
+                            <h4>Upload Spreadsheets</h4>
+                            <p>Drag &amp; drop Excel or CSV files here</p>
+                            <button class="btn btn-secondary mt-2">Browse Files</button>
+                            <input type="file" hidden accept=".xls,.xlsx,.csv">
+                        </div>
+                    </div>
+
+                    <div class="training-status mt-4">
+                        <h4>Recent Training Activity</h4>
+                        <ul class="activity-list" id="activityList"></ul>
+                    </div>
+                </div>
+
+            </section>
+        </main>
+    </div>
+
+    <!-- PDF Template (off-screen so html2canvas can render it) -->
+    <div id="pdfTemplate" style="position: fixed; top: -9999px; left: -9999px; width: 1100px; padding: 40px; background: white; color: black; font-family: Arial, sans-serif; font-size: 13px;">
+        <div style="border-bottom: 3px solid #f97316; padding-bottom: 12px; margin-bottom: 20px; display:flex; justify-content:space-between; align-items:center;">
+            <h1 style="margin:0; color: #f97316; font-size: 22px;">Persistent &mdash; Issue Report</h1>
+            <span style="font-size:11px; color:#94a3b8;">AI History Management System</span>
+        </div>
+        <div id="pdfContentArea" style="margin-top: 10px;"></div>
+    </div>
+
+    <!-- Camera Modal Overlay -->
+    <div id="cameraModal" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.8); z-index: 1000; justify-content: center; align-items: center; flex-direction: column;">
+        <div style="background: white; padding: 1rem; border-radius: 16px; width: 90%; max-width: 600px; display: flex; flex-direction: column; align-items: center; gap: 1rem;">
+            <h3 style="margin: 0; color: #1f2937;">Camera Capture</h3>
+            <video id="cameraVideo" autoplay playsinline style="width: 100%; border-radius: 8px; background: black; max-height: 60vh;"></video>
+            <div style="display: flex; gap: 1rem;">
+                <button id="captureCameraBtn" class="btn btn-primary" style="background: #10b981;">Capture Photo</button>
+                <button id="closeCameraBtn" class="btn btn-secondary">Cancel</button>
+            </div>
+        </div>
+    </div>
+    <canvas id="cameraCanvas" style="display: none;"></canvas>
+
+    <!-- AI Disclaimer Modal Overlay -->
+    <div id="aiDisclaimerModal" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.85); z-index: 9999; display: flex; justify-content: center; align-items: center; flex-direction: column; backdrop-filter: blur(5px); transition: opacity 0.3s ease;">
+        <div style="background: white; padding: 2.5rem; border-radius: 16px; width: 90%; max-width: 500px; display: flex; flex-direction: column; align-items: center; gap: 1.5rem; text-align: center; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);">
+            <i class="fa-solid fa-robot" style="font-size: 3rem; color: var(--accent-primary);"></i>
+            <h2 style="margin: 0; color: #1f2937;">AI Disclaimer</h2>
+            <p style="color: #4b5563; font-size: 1.1rem; line-height: 1.5;">Since this is an AI working model and is still actively learning, errors can happen. Please accept to acknowledge and continue.</p>
+            <div style="display: flex; gap: 1rem; width: 100%; justify-content: center; margin-top: 1rem;">
+                <button id="acceptAiBtn" class="btn btn-primary" style="flex: 1; font-weight: bold; font-size: 1.1rem; padding: 0.8rem;">Accept</button>
+                <button id="declineAiBtn" class="btn btn-secondary" style="flex: 1; font-weight: bold; font-size: 1.1rem; padding: 0.8rem; background: #f3f4f6; color: #4b5563;">Decline</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
